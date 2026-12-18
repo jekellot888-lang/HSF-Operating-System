@@ -1,0 +1,49 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hsf-group-os",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // The React app is served as static assets; only /api/* runs the Worker.
+  "assets": { "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+
+  // ── local development (npm run dev). No Cloudflare account needed. ──
+  "vars": { "ENVIRONMENT": "local", "DEV_AUTH": "1" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "hsf-os-local", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [{ "binding": "DOCS", "bucket_name": "hsf-os-docs-local" }],
+
+  "env": {
+    // ── staging: demonstration data, real sign-in through Cloudflare Access ──
+    "staging": {
+      "name": "hsf-group-os-staging",
+      "triggers": {"crons":["10 * * * *"]},
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "ACCESS_TEAM_DOMAIN": "REPLACE-WITH-TEAM.cloudflareaccess.com",
+        "ACCESS_AUD": "REPLACE-WITH-STAGING-ACCESS-APPLICATION-AUD",
+        "BOOTSTRAP_ADMIN_EMAIL": "REPLACE-WITH-FIRST-ADMIN-EMAIL"
+      },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "hsf-os-staging", "database_id": "REPLACE-WITH-STAGING-D1-ID", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "DOCS", "bucket_name": "hsf-os-docs-staging" }]
+    },
+    // ── production: verified records only. Deploy only after explicit authorisation. ──
+    "production": {
+      "name": "hsf-group-os",
+      "vars": {
+        "ENVIRONMENT": "production",
+        "ACCESS_TEAM_DOMAIN": "REPLACE-WITH-TEAM.cloudflareaccess.com",
+        "ACCESS_AUD": "REPLACE-WITH-PRODUCTION-ACCESS-APPLICATION-AUD",
+        "BOOTSTRAP_ADMIN_EMAIL": "REPLACE-WITH-FIRST-ADMIN-EMAIL"
+      },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "hsf-os-production", "database_id": "REPLACE-WITH-PRODUCTION-D1-ID", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "DOCS", "bucket_name": "hsf-os-docs-production" }]
+    }
+  }
+}

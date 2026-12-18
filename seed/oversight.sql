@@ -1,0 +1,2 @@
+INSERT OR IGNORE INTO users (id,name,short_name,initials,job_title,status,is_demo) VALUES ('u-kym','Kym','Kym','KY','Portfolio oversight','active',1);
+INSERT OR IGNORE INTO memberships (id,user_id,company_id,role_id) VALUES ('m-kym','u-kym',NULL,'oversight');

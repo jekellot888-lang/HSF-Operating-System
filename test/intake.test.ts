@@ -1,0 +1,56 @@
+import {beforeAll,it,expect} from 'vitest';
+import {call,env,all,one,seedFixtures} from './helpers';
+import {ingest,matches} from '../src/worker/monitor';
+import {headlines,supplierNotice} from '../src/worker/sources';
+beforeAll(seedFixtures);
+const rule={id:'co-a',department:'procurement',phrases:'solar, water systems'};
+const item={title:'Supply of solar lights',buyer:'Example school',category:'supplies',published:null,url:'https://example.org/notice/2',key:'test2',deadline:'2099-03-12'};
+it('filters headlines by publisher, date and tender language',()=>{
+ const rss=(name:string,date:string,host:string)=>'<item><title>'+name+'</title><link>https://news.google.com/rss/articles/test</link><pubDate>'+date+'</pubDate><source url="https://'+host+'">Daily Monitor</source></item>';
+ const d='2026-12-16', title='Invitation to bid for equipment';
+ const feed='<rss><channel>'+rss(title,d,'www.monitor.co.ug')+rss(title,d,'monitor.co.ug.example.org')+rss('New procurement regulations',d,'monitor.co.ug')+rss(title,'2019-01-01','monitor.co.ug')+'</channel></rss>';
+ expect(headlines(feed,'Daily Monitor',Date.parse('2026-12-17')).items).toHaveLength(1);
+ expect(matches({...item,title:'solarised water',buyer:'school'},rule)).toEqual([]);
+});
+it('requires a verified sender and excludes email bodies, attachment links and login URLs',()=>{
+ const from='notices@egp.go.ug';
+ const headers=[{name:'From',value:from},{name:'Subject',value:'New bid notice'},{name:'Authentication-Results',value:'mx.google.com; dmarc=pass header.from=egp.go.ug'}];
+ const msg={id:'a1',internalDate:'1700000000000',payload:{headers,mimeType:'text/plain',body:{data:btoa('Bid title: Solar panels\nPDE: Example school\nDeadline: 2099-03-12\nhttps://example.org/?private=token')}}};
+ const n=supplierNotice(msg,[from],'co-a');
+ expect(n).toMatchObject({title:'Solar panels',deadline:item.deadline,buyer:item.buyer,company:'co-a'});
+ expect(JSON.stringify(n)).not.toContain('private');
+ expect(supplierNotice(msg,['somebody@example.org'],'co-a')).toBeNull();
+ headers.pop();expect(supplierNotice(msg,[from],'co-a')).toBeNull();
+});
+it('isolates supplier notices and creates only one match alert per reviewer',async()=>{
+ for(let i=0;i<2;i++)await ingest(env,'eGP 2.0',[{...item,key:'private',company:'co-a',url:'https://egp.go.ug/egp/notices/bid-notices'}],[rule,{...rule,id:'co-b'}]);
+ const a=(await call('proc-a','GET','/intake')).json;
+ expect(a.reviews).toHaveLength(1);
+ expect((await call('staff-b','GET','/intake')).json.notices).toHaveLength(0);
+ expect(await all("SELECT id FROM notifications WHERE user_id='proc-a' AND kind='watch.match'")).toHaveLength(1);
+});
+it('checks department, assignment, revisions, approval and one-time conversion',async()=>{
+ await ingest(env,'Daily Monitor',[item],[rule]);
+ const r=await one('SELECT r.* FROM watch_reviews r JOIN watch_notices n ON r.notice_id=n.id WHERE r.company_id=? AND n.source_key=?','co-a',item.key);
+ const assign={companyId:'co-a',noticeId:r!.notice_id,reviewer:'proc-a',department:'procurement',version:1,due:'2099-03-06'};
+ const post=(user:string,body:object)=>call(user,'POST','/intake/assign',body);
+ expect((await post('staff-a',assign)).status).toBe(403);
+ expect((await post('bd-a',{...assign,reviewer:'staff-b'})).status).toBe(422);
+ expect((await post('bd-a',{...assign,department:'finance'})).status).toBe(422);
+ expect((await post('bd-a',assign)).status).toBe(200);
+ expect((await post('bd-a',assign)).status).toBe(409);
+ const submit=(user:string,version:number)=>call(user,'POST','/intake/'+r!.id+'/review',{action:'submit',version,buyer:item.buyer,deadline:item.deadline,due:'2099-03-10',notes:'Eligible, evidence checked.'});
+ const create=()=>call('bd-a','POST','/opportunities',{reviewId:r!.id,companyId:'co-a',title:item.title,entityName:item.buyer,sourceUrl:item.url,source:'Daily Monitor',deadlineOn:item.deadline});
+ expect((await create()).status).toBe(409);
+ expect((await submit('bd-a',2)).status).toBe(403);
+ const first=await submit('proc-a',2);
+ expect(first.status).toBe(200);
+ const decide=(id:string,decision:string)=>call('chair','POST','/approvals/'+id+'/decision',{decision,comment:'Review terms',idempotencyKey:crypto.randomUUID()});
+ expect((await decide(first.json.approval,'returned')).status).toBe(200);
+ expect((await create()).status).toBe(409);
+ const second=await submit('proc-a',4);
+ expect((await decide(second.json.approval,'approved')).status).toBe(200);
+ const created=await create();expect(created.status).toBe(201);
+ expect((await create()).status).toBe(409);
+ expect((await one('SELECT status FROM watch_reviews WHERE id=?',r!.id))?.status).toBe('tracked');
+});
