@@ -6,10 +6,12 @@ import { devAuthEnabled } from '../auth';
 
 export const read = new Hono<{ Bindings: Env; Variables: Vars }>();
 
-read.get('/session', (c) => {
+read.get('/session', async (c) => {
   const a = c.get('access');
+  const org = await c.env.DB.prepare(`SELECT name FROM organizations ORDER BY created_at LIMIT 1`).first<{ name: string }>();
   return c.json({
     user: a.user,
+    organization: { name: org?.name ?? '' },
     environment: c.env.ENVIRONMENT,
     devAuth: devAuthEnabled(c.env),
     companies: a.visibleCompanies(),
@@ -51,10 +53,15 @@ read.get('/bootstrap', async (c) => {
   scoped('transactions', 'finance.view', (i) => `SELECT * FROM financial_transactions WHERE company_id IN (${i}) AND status != 'void' ORDER BY amount_minor DESC`);
   scoped('requests', 'task.view', (i) => `SELECT * FROM executive_requests WHERE company_id IN (${i})`);
   scoped('requestItems', 'task.view', (i) => `SELECT it.* FROM executive_request_items it JOIN executive_requests r ON r.id = it.request_id WHERE r.company_id IN (${i}) ORDER BY it.sort_order`);
+  // Company file: the bid-ready kit is document material, so it follows document.view.
+  scoped('compliance', 'document.view', (i) => `SELECT * FROM company_compliance WHERE company_id IN (${i})`);
   scoped('activity', 'opportunity.view', (i) => `SELECT * FROM activity_events WHERE company_id IN (${i}) ORDER BY at DESC LIMIT 400`);
 
   const vis = a.visibleCompanies().map((x) => x.id), groupMember = a.roles.some((r) => r.companyId === null);
+  q.push({ key: 'complianceItems', stmt: db.prepare(`SELECT * FROM compliance_items ORDER BY sort_order`) });
   if (vis.length) {
+    // Profiles hold only what a company publishes about itself (contacts, sector, licence needed), so anyone who can see the company sees its profile.
+    q.push({ key: 'profiles', stmt: db.prepare(`SELECT * FROM company_profiles WHERE company_id IN (${placeholders(vis.length)})`).bind(...vis) });
     q.push({ key: 'projects', stmt: db.prepare(`SELECT * FROM projects WHERE company_id IN (${placeholders(vis.length)}) ${groupMember ? 'OR company_id IS NULL' : ''}`).bind(...vis) });
     q.push({ key: 'people', stmt: db.prepare(
       `SELECT u.id, u.email, u.name, u.short_name, u.initials, u.job_title, u.status, u.capacity, u.is_demo, m.company_id, m.role_id
@@ -86,6 +93,8 @@ read.get('/bootstrap', async (c) => {
     approvals: get('approvals'), updates: get('updates'), contracts, milestones, payments: get('payments'), transactions: get('transactions'),
     requests: get('requests').map((r) => ({ ...r, asks: JSON.parse(r.asksJson as string), source: JSON.parse(r.sourceJson as string), asksJson: undefined, sourceJson: undefined })),
     requestItems: get('requestItems'), activity: get('activity'), projects: get('projects'), people: [...people.values()],
+    profiles: get('profiles').map((p) => ({ ...p, onFile: JSON.parse(p.onFileJson as string), openPoints: JSON.parse(p.openPointsJson as string), onFileJson: undefined, openPointsJson: undefined })),
+    complianceItems: get('complianceItems'), compliance: get('compliance'),
     notifications: get('notifications'), cursor: (get('cursor')[0]?.cursor as number) ?? 0, serverTime: new Date().toISOString(),
   });
 });

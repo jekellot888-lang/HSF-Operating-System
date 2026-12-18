@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ApiError, api, type Company, type Data, type Person, type Session } from './api';
 import type { Scope } from './lib/derive';
 
-export type View = 'command' | 'brief' | 'pipeline' | 'contracts' | 'documents' | 'market' | 'deals' | 'finance' | 'team' | 'calendar' | 'updates';
-export const VIEW_LABEL: Record<View, string> = { command: 'Command', brief: 'Follow-through', pipeline: 'Pipeline', contracts: 'Contracts', documents: 'Documents', market: 'Tender watch', deals: 'Deals', finance: 'Finance', team: 'Team', calendar: 'Calendar', updates: 'Weekly reports' };
-export const GROUP_VIEWS: View[] = ['command', 'deals', 'brief', 'market', 'team'];
-export const COMPANY_VIEWS: View[] = ['command', 'deals', 'brief', 'pipeline', 'contracts', 'documents', 'market', 'finance', 'team', 'calendar', 'updates'];
+export type View = 'command' | 'file' | 'brief' | 'pipeline' | 'contracts' | 'documents' | 'market' | 'deals' | 'finance' | 'team' | 'calendar' | 'updates';
+export const VIEW_LABEL: Record<View, string> = { command: 'Command', file: 'Company file', brief: 'Follow-through', pipeline: 'Pipeline', contracts: 'Contracts', documents: 'Documents', market: 'Tender watch', deals: 'Deals', finance: 'Finance', team: 'Team', calendar: 'Calendar', updates: 'Weekly reports' };
+export const GROUP_VIEWS: View[] = ['command', 'file', 'deals', 'brief', 'market', 'team'];
+export const COMPANY_VIEWS: View[] = ['command', 'file', 'deals', 'brief', 'pipeline', 'contracts', 'documents', 'market', 'finance', 'team', 'calendar', 'updates'];
 
 type SyncState = { status: 'ok' | 'syncing' | 'offline'; at: number | null; error?: string };
 

@@ -6,6 +6,7 @@ import { issues } from './lib/derive';
 import { COMPANY_VIEWS, GROUP_VIEWS, StoreProvider, VIEW_LABEL, useStore, type View } from './store';
 import { Command, RightCol, Side, SyncBadge } from './views/Command';
 import { FollowThrough } from './views/FollowThrough';
+import { CompanyFile } from './views/CompanyFile';
 import { Calendar, Contracts, Deals, Documents, Finance, Market, Team, Updates } from './views/Other';
 import { Pipeline } from './views/Pipeline';
 
@@ -42,7 +43,7 @@ function Shell() {
     else {document.getElementById('main')?.scrollTo(0,0);window.scrollTo(0,0);}
     document.querySelector('.tabs .on')?.scrollIntoView({inline:'nearest',block:'nearest'});
   },[current,s.page,s.selected]);
-  const body = { command: <Command />, brief: <FollowThrough />, pipeline: <Pipeline />, contracts: <Contracts />, documents: <Documents />, market: <Market />, deals: <Deals />, finance: <Finance />, team: <Team />, calendar: <Calendar />, updates: <Updates /> }[current];
+  const body = { command: <Command />, file: <CompanyFile />, brief: <FollowThrough />, pipeline: <Pipeline />, contracts: <Contracts />, documents: <Documents />, market: <Market />, deals: <Deals />, finance: <Finance />, team: <Team />, calendar: <Calendar />, updates: <Updates /> }[current];
   return (
     <div id="app" className={`on ${current === 'command' ? '' : 'wide'}`}>
       <nav className="rail" id="rail" aria-label="Sections">
@@ -57,7 +58,7 @@ function Shell() {
       {current === 'command' && <Side />}
       <main className="center">
         <div className="bar" id="bar">
-          {grp ? <><h1>Group overview</h1><span className="pchip">{session.companies.length} companies</span></> : <>{s.isGroupUser && <span className="crumb"><button onClick={() => s.open('group')}>‹ HSF Group</button> /</span>}<h1>{company.name}</h1><span className="pchip">{company.descriptor}</span></>}
+          {grp ? <><h1>Group overview</h1><span className="pchip">{session.companies.length} companies</span></> : <>{s.isGroupUser && <span className="crumb"><button onClick={() => s.open('group')}>‹ {session.organization.name || 'Group'}</button> /</span>}<h1>{company.name}</h1><span className="pchip">{company.descriptor}</span></>}
           <SyncBadge />
           {s.isGroupUser && <select className="switchCo" aria-label="Switch company" value={s.page} onChange={e=>s.open(e.target.value,GROUP_VIEWS.includes(current)?current:"command")}><option value="group">All companies</option>{session.companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>}
           <Install/>

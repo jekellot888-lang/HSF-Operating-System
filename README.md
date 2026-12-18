@@ -1,6 +1,6 @@
 # HSF Group OS
 
-For the current monitoring workflow and supplier inbox setup, see [Tender watch](docs/TENDER-WATCH.md). Existing installations should apply pending migrations with npm run db:migrate:local before starting.
+For the company files and the Insein Holdings register they are built from, see [Company file](docs/COMPANY-FILE.md). For the current monitoring workflow and supplier inbox setup, see [Tender watch](docs/TENDER-WATCH.md). Existing installations should apply pending migrations with npm run db:migrate:local before starting.
 
 The HSF Group Chairman Dashboard, rebuilt as a connected, multi-user application on Cloudflare.
 

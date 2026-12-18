@@ -203,7 +203,7 @@ function Hero() {
           <div className="dots">{slides.map((x, i) => <button key={i} className={i === slide % slides.length ? 'on' : ''} title={x[0]} aria-label={x[0]} onClick={() => setSlide(i)} />)}</div>
           <Orb accent={s.company?.accent ?? '#EA6868'} />
           <div className="hi">
-            <div className="eyebrow" style={{ color: 'rgba(255,255,255,.7)' }}>{scope.group ? 'HSF Group · portfolio' : s.company!.name}</div>
+            <div className="eyebrow" style={{ color: 'rgba(255,255,255,.7)' }}>{scope.group ? `${s.session.organization.name || 'Group'} · portfolio` : s.company!.name}</div>
             <h2 style={{ marginTop: 8 }}>{h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}, {s.session.user.shortName || s.session.user.name}</h2>
             <div className="term mono" aria-label={line}>{line}</div>
             <div className="slide" key={slide}><div className="sl">{cur[0]}</div><div className="pills">{cur[1].map((p) => <div className="pl" key={p[1]}><b>{p[0]}</b>{p[1]}</div>)}</div></div>

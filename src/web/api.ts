@@ -2,7 +2,7 @@
 
 export interface Company { id: string; slug: string; name: string; mark: string; descriptor: string; accent: string; relationship: string; status: string }
 export interface SessionUser { id: string; email: string | null; name: string; shortName: string; initials: string; jobTitle: string; isDemo: boolean }
-export interface Session { user: SessionUser; environment: string; devAuth: boolean; companies: Company[]; permissions: Record<string, string[]>; roles: { roleId: string; companyId: string | null }[] }
+export interface Session { user: SessionUser; organization: { name: string }; environment: string; devAuth: boolean; companies: Company[]; permissions: Record<string, string[]>; roles: { roleId: string; companyId: string | null }[] }
 
 export interface Opportunity {
   id: string; companyId: string; code: string; title: string; entityName: string; procurementRef: string; estimatedValueMinor: number | null; currency: string;
@@ -33,8 +33,15 @@ export interface Notification { id: string; title: string; body: string; kind: s
 export interface Data {
   opportunities: Opportunity[]; requirements: Requirement[]; flags: Flag[]; tasks: Task[]; taskComments: Comment[]; taskAssignments: Assignment[]; approvals: Approval[]; updates: WeeklyUpdate[];
   contracts: Contract[]; payments: Payment[]; transactions: Transaction[]; requests: ExecRequest[]; requestItems: RequestItem[]; activity: Activity[]; projects: Project[]; people: Person[];
+  profiles: CompanyProfile[]; complianceItems: ComplianceItem[]; compliance: ComplianceLine[];
   notifications: Notification[]; cursor: number; serverTime: string;
 }
+export interface CompanyProfile {
+  companyId: string; legalName: string; stage: 'operating' | 'establishing' | 'proposed'; sector: string; summary: string; sectorLicence: string; nextStep: string;
+  website: string; email: string; phone: string; office: string; socials: string; onFile: string[]; openPoints: string[]; source: string; updatedAt: string;
+}
+export interface ComplianceItem { id: string; grp: string; label: string; shortLabel: string; sortOrder: number }
+export interface ComplianceLine { companyId: string; itemId: string; status: 'on_file' | 'in_progress' | 'not_on_file' | 'not_required'; evidence: string; note: string; expiresOn: string | null; updatedAt: string }
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string, readonly extra: Record<string, unknown> = {}) { super(message); }

@@ -16,6 +16,7 @@ const P: Record<string, ReactNode> = {
   search: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></>,
   brief: <><path d="M4 6h10M4 12h7M4 18h10" /><path d="M16 11l2 2 4-4" /><path d="M16 17l2 2 4-4" /></>,
   out: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
+  file: <><path d="M4 4h6l2 2h8v14H4z" /><path d="M8 12h8M8 16h5" /></>,
   documents: <><path d="M8 3h8l4 4v14H8z" /><path d="M4 7v14h4" /><path d="M11 12l2 2 4-4" /></>,
   market: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
   deals: <><path d="M3 12l4-4 4 3 5-5 5 4" /><path d="M3 20h18" /><circle cx="7" cy="8" r="1.3" /><circle cx="16" cy="6" r="1.3" /></>,
