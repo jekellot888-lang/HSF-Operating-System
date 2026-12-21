@@ -169,7 +169,7 @@ export function Calendar() {
   const ev: Record<string, { t: string; col: string; on: () => void }[]> = {}, add = (d: string | null, t: string, col: string, on: () => void) => { if (d && d.startsWith(month)) (ev[d] ??= []).push({ t, col, on }); };
   data.opportunities.filter((o) => inScope(scope, o)).forEach((o) => { const go = () => s.open(s.company ? s.company.id : o.companyId, 'command', o.id); add(o.deadlineOn, `${o.entityName} closes`, stageOf(o.stageId).color, go); add(o.prebidOn, `${o.entityName} pre-bid`, '#7fb0ff', go); });
   data.tasks.filter((t) => inScope(scope, t) && t.status !== 'closed').forEach((t) => add(t.dueOn, t.title, '#e2b35a', () => s.openModal(<TaskForm task={t} />)));
-  data.approvals.filter((a) => inScope(scope, a) && a.status === 'submitted').forEach((a) => add(a.dueOn, `Decision: ${a.title}`, '#8f7cf7', () => s.go('brief')));
+  data.approvals.filter((a) => inScope(scope, a) && a.status === 'submitted').forEach((a) => add(a.dueOn, `Decision: ${a.title}`, '#e8843c', () => s.go('brief')));
   const shift = (k: number) => { const d = new Date(Date.UTC(y, m - 1 + k, 1)); setMonth(d.toISOString().slice(0, 7)); };
   const label = first.toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return (

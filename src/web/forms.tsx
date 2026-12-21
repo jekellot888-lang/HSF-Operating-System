@@ -8,18 +8,18 @@ import { useStore } from './store';
 import map from './data/uganda-map.json';
 
 const TOWNS = Object.keys((map as { T: Record<string, number[]> }).T).sort();
-const values = (e: FormEvent<HTMLFormElement>) => Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
-const orNull = (v: string | undefined) => (v === undefined || v === '' ? null : v);
+export const values = (e: FormEvent<HTMLFormElement>) => Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
+export const orNull = (v: string | undefined) => (v === undefined || v === '' ? null : v);
 
-function useSubmit() {
+export function useSubmit() {
   const s = useStore(); const [busy, setBusy] = useState(false);
   return { busy, submit: async (fn: () => Promise<unknown>, done: string) => { setBusy(true); const ok = await s.run(fn, done); setBusy(false); if (ok) s.closeModal(); } };
 }
-const Buttons = ({ busy, label = 'Save', extra }: { busy: boolean; label?: string; extra?: ReactNode }) => {
+export const Buttons = ({ busy, label = 'Save', extra }: { busy: boolean; label?: string; extra?: ReactNode }) => {
   const { closeModal } = useStore();
   return <Actions>{extra}<button type="button" className="btn g" onClick={closeModal}>Cancel</button><button className="btn" disabled={busy}>{busy ? 'Saving…' : label}</button></Actions>;
 };
-function OwnerSelect({ companyId, value, name = 'ownerUserId' }: { companyId: string; value?: string | null; name?: string }) {
+export function OwnerSelect({ companyId, value, name = 'ownerUserId' }: { companyId: string; value?: string | null; name?: string }) {
   const { data } = useStore();
   return <select name={name} defaultValue={value ?? ''}><option value="">Unassigned</option>{data.people.filter((p) => p.groupWide || p.companyIds.includes(companyId)).sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name}{p.status === 'placeholder' ? ' (no account yet)' : ''}</option>)}</select>;
 }

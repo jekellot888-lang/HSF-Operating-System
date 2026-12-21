@@ -23,10 +23,14 @@ const out = [
 
 // Display configuration for companies the app did not know before. Existing rows keep their marks and colours.
 const LOOK = {
-  'co-alm': ['almubark', 'AM', '#C98B5A'], 'co-mss': ['msspay', 'MSS', '#9A7FE0'],
+  'co-alm': ['almubark', 'AM', '#C98B5A'], 'co-mss': ['msspay', 'MSS', '#C9CED6'],
   'co-vlt': ['volt', 'VT', '#E0C341'], 'co-lvf': ['lvfish', 'LV', '#4F8FD9'], 'co-aya': ['ayamba', 'AY', '#E07FB8'],
+  'co-rkd': ['rockdale', 'RK', '#A89F91'], 'co-cyb': ['cyber', 'CY', '#62D2A2'],
 };
-const STAGE = { operating: 'operating', establishing: 'establishing', proposed: 'proposed' };
+// "opening" (a company whose file is only just opening) has no column value of its own yet; it shows as establishing.
+const STAGE = { operating: 'operating', establishing: 'establishing', opening: 'establishing', proposed: 'proposed' };
+// A checked address that loads goes in as the website; otherwise the register's own wording explains the gap.
+const webOf = (c) => (c.site && c.site.url && ['live', 'linked'].includes(c.site.state) ? c.site.url : c.contacts.web);
 const KIT = { 'on-file': 'on_file', 'in-progress': 'in_progress', blank: 'not_on_file' };
 const ITEMS = P.kit.map((k) => k.id);
 
@@ -57,7 +61,7 @@ for (const c of P.companies) {
   if (!c.appId) throw new Error(`Register company ${c.id} has no appId`);
   company({ id: c.appId, name: c.name.replace(/ Limited$/, ''), descriptor: c.sector, status: c.stage === 'operating' ? 'active' : 'pending' });
   profile(c.appId, { legalName: c.legalName ?? (/(Limited|Ltd)$/.test(c.name) ? c.name : ''), stage: c.stage, sector: c.sector, summary: c.line, licence: c.sectorLicence, next: c.next,
-    web: c.contacts.web, email: c.contacts.email, phone: c.contacts.phone, office: c.contacts.office, onFile: c.onFile, open: c._unconfirmed });
+    web: webOf(c), email: c.contacts.email, phone: c.contacts.phone, office: c.contacts.office, onFile: c.onFile, open: c._unconfirmed });
   kit(c.appId, c.kit);
 }
 for (const p of P.proposed) {

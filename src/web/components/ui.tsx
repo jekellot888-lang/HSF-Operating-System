@@ -21,6 +21,11 @@ const P: Record<string, ReactNode> = {
   market: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
   deals: <><path d="M3 12l4-4 4 3 5-5 5 4" /><path d="M3 20h18" /><circle cx="7" cy="8" r="1.3" /><circle cx="16" cy="6" r="1.3" /></>,
   team: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.6c2.6.2 4.4 1.9 5 5.4" /></>,
+  buyers: <><path d="M3 21h18M4 10h16M12 3l9 5H3z" /><path d="M6 10v8M10 10v8M14 10v8M18 10v8" /></>,
+  contacts: <><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z" /><path d="M4 7h3M4 12h3M4 17h3" /><circle cx="12.5" cy="10" r="2.3" /><path d="M9 16c.5-1.9 1.8-2.9 3.5-2.9s3 1 3.5 2.9" /></>,
+  connect: <><path d="M9 3v5M15 3v5" /><path d="M6 8h12v3a6 6 0 0 1-12 0z" /><path d="M12 17v4" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  list: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
   bell: <><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
 };
 export const Icon = ({ name }: { name: string }) => <svg viewBox="0 0 24 24" aria-hidden="true">{P[name] ?? P.command}</svg>;

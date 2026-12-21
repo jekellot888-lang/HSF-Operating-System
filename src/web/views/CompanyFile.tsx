@@ -3,6 +3,7 @@
 // (tools/build-portfolio.mjs). Blank is a real state here: nothing is shown as on file without named evidence.
 import type React from 'react';
 import type { Company, CompanyProfile, ComplianceItem, ComplianceLine } from '../api';
+import { CoLogoFull, CoMark } from '../components/CoLogo';
 import { Empty, Flag, Kpi } from '../components/ui';
 import { HC } from '../lib/derive';
 import { useStore } from '../store';
@@ -73,7 +74,7 @@ function Portfolio() {
             {cos.map((co) => { const p = profile(co.id), kit = canKit(co.id);
               return (
                 <tr key={co.id} className="cl" onClick={() => s.open(co.id, 'file')}>
-                  <td><div className="iv" style={{ whiteSpace: 'nowrap' }}><span className="num" style={{ background: co.accent, color: '#111', marginRight: 8, padding: '1px 5px', borderRadius: 3, fontSize: 10 }}>{co.mark}</span>{co.name}</div></td>
+                  <td><div className="iv" style={{ whiteSpace: 'nowrap' }}><span style={{ marginRight: 9 }}><CoMark co={co} size={20} /></span>{co.name}</div></td>
                   <td className="mut" style={{ fontSize: 11 }}>{p ? STAGE_LABEL[p.stage] : '—'}</td>
                   {items.map((i) => <td key={i.id} style={{ textAlign: 'center' }}>{kit ? <Cell st={status(co.id, i.id)} title={`${co.name} · ${i.label}: ${ST_LABEL[status(co.id, i.id)]}`} /> : <span className="mut">·</span>}</td>)}
                   <td className="r mono">{kit ? `${onFile(co.id)}/${items.length}` : '—'}</td>
@@ -94,13 +95,14 @@ function OneCompany({ co }: { co: Company }) {
   const contact = (label: string, value: string, item: string) => (
     <div style={{ display: 'grid', gridTemplateColumns: '78px minmax(0,1fr) 16px', gap: 10, alignItems: 'center', padding: '7px 0', borderBottom: '1px solid rgba(255,255,255,.07)', fontSize: 12 }}>
       <span className="mut" style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '.06em' }}>{label}</span>
-      <span style={{ overflowWrap: 'anywhere' }}>{value || line(co.id, item)?.note || <Blank />}</span>
+      <span style={{ overflowWrap: 'anywhere' }}>{item === 'web' && /^https?:\/\/[^\s]+$/.test(value) ? <a href={value} target="_blank" rel="noopener noreferrer">{value.replace(/^https?:\/\//, '')} ↗</a> : value || line(co.id, item)?.note || <Blank />}</span>
       {kit ? <Cell st={status(co.id, item)} title={ST_LABEL[status(co.id, item)]} /> : <span />}
     </div>
   );
   return (
     <div className="view">
       <div className="head" style={{ marginBottom: 12 }}>
+        <CoLogoFull co={co} />
         <h2>Company file</h2>
         <Flag color={co.accent}>{STAGE_LABEL[p.stage]}</Flag>
         {kit && <Kpi icon="▤" value={`${onFile(co.id)}/${items.length}`} label="Bid-ready items on file" good={onFile(co.id) === items.length} />}

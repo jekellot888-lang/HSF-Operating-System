@@ -2,11 +2,15 @@ import type React from 'react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { api, type Opportunity, type Requirement } from '../api';
 import { Actions, Avatar, Dpill, F, Flag, Gauge, Icon, Modal, PathIcon, PersonChip, RiskBar, Sx, Ticks, TicksMulti, Unverified, c } from '../components/ui';
-import { TOWN, UgandaMap, useRelief, type Pin } from '../components/UgandaMap';
+import { CLOCK_COL, ChartTabs, CountText, DotMatrix, HalfGauge, Lightsticks, MonthCal, Radar, ThinLines, YearClock, useReveal, type CalItem, type ClockItem, type MatrixItem } from '../components/Charts';
+import { CoMark } from '../components/CoLogo';
+import { Globe, townLonLat, type GlobePin } from '../components/Globe';
+import { FeedPanels, FyPanel } from '../components/HomeFeed';
+import { UgandaMap, type Pin } from '../components/UgandaMap';
 import { BidForm, DecisionForm, TaskForm, useStageMove } from '../forms';
 import { HC, HL, PSTEPS, RANK, accountability, ago, checklist, clocks, daysTo, fd, fm, health, inScope, isOpen, issues, moneyList, numbers, passed, preparing, processIndex, riskLabel, riskOf, today, type Issue, type Level } from '../lib/derive';
-import { applyBp, formatFull } from '../../shared/money';
-import { FUNDING, METHODS, PROCUREMENT_TYPES, REQUIREMENT_LABEL, REQUIREMENT_STATUSES, TRANSITIONS, TYPE_SHORT, isOutstanding, stageOf, workingDaysSince, type StageId } from '../../shared/rules';
+import { applyBp, formatFull, sumByCurrency } from '../../shared/money';
+import { FUNDING, METHODS, PROCUREMENT_TYPES, REQUIREMENT_LABEL, REQUIREMENT_STATUSES, STAGES, TRANSITIONS, TYPE_SHORT, isOutstanding, stageOf, workingDaysSince, type StageId } from '../../shared/rules';
 import { useStore } from '../store';
 
 const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -35,7 +39,7 @@ export function Side() {
           const sc = { group: false, companyIds: new Set([co.id]) }, n = numbers(data, sc), acc = accountability(data, sc), iss = issues(data, sc, s.session.companies);
           return (
             <div key={co.id} className="item" style={{ animationDelay: `${i * 50}ms` }} onClick={() => s.open(co.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && s.open(co.id)}>
-              <div className="t"><span className="num" style={{ background: co.accent, color: '#111' }}>{co.mark}</span>{co.name}</div>
+              <div className="t"><CoMark co={co} size={22} />{co.name}</div>
               <div className="row"><Flag color={co.accent}>{co.descriptor}</Flag><span className="r"><span className="st" style={c(iss.length ? HC.warn : HC.ok)}><b>{n.open.length}</b> open bids</span></span></div>
               <div className="row">{iss.length ? <span className="rchip">{iss.length} issue{iss.length === 1 ? '' : 's'}</span> : <span className="rchip n">No issues</span>}<span>◎ {moneyList(n.pipeline.totals, true)}</span><span className="r"><span className="mut">{acc.open.length} matters</span></span></div>
               {co.relationship === 'unverified' && <div className="row"><span className="mut" style={{ fontSize: 10.5 }}>Ownership not yet verified</span></div>}
@@ -148,84 +152,205 @@ export function SyncBadge({ small }: { small?: boolean }) {
   return <span className={`live ${sync.status === 'offline' ? 'off' : ''}`} style={small ? { fontSize: 10.5 } : undefined} title={sync.status === 'offline' ? sync.error : 'Records are checked against the server every 15 seconds'} role="status">{label}</span>;
 }
 
-// ───────────── hero: ticker, greeting, accountability arc, clocks ─────────────
-function Orb({ accent }: { accent: string }) {
-  return (
-    <svg className="orb" viewBox="-100 -100 200 200" aria-hidden="true">
-      <defs>
-        <linearGradient id="og0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#9ff3e4" /><stop offset=".5" stopColor="#4fd1c5" /><stop offset="1" stopColor="#7b5cff" /></linearGradient>
-        <linearGradient id="og1" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff" stopOpacity=".95" /><stop offset=".5" stopColor={accent} /><stop offset="1" stopColor="#3b1f7a" /></linearGradient>
-        <radialGradient id="osh" cx=".35" cy=".3" r=".75"><stop offset="0" stopColor="#fff" stopOpacity=".35" /><stop offset=".6" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".45" /></radialGradient>
-        <clipPath id="oc"><circle r="82" /></clipPath>
-      </defs>
-      <g transform="rotate(-24)"><g clipPath="url(#oc)">{Array.from({ length: 10 }, (_, i) => <ellipse key={i} cx="0" cy="0" rx={8+i*8} ry="80" fill="none" stroke={`url(#og${i % 2})`} strokeWidth={i % 3 ? 7 : 11} strokeOpacity=".9"></ellipse>)}</g></g>
-      <circle r="82" fill="url(#osh)" />
-    </svg>
-  );
-}
+// ───────────── greeting, the globe stage and the charts ─────────────
+const keep = {
+  get: (k: string, session = false) => { try { return (session ? sessionStorage : localStorage).getItem(k); } catch { return null; } },
+  set: (k: string, v: string, session = false) => { try { (session ? sessionStorage : localStorage).setItem(k, v); } catch { /* private browsing */ } },
+};
 
-function ArcGauge({ pct, big, sub }: { pct: number; big: string; sub: string }) {
-  const W = 260, H = 158, cx = 130, cy = 128, r = 100, a0 = 150, a1 = 390, rad = (a: number) => (a * Math.PI) / 180;
-  const arc = `M${(cx + r * Math.cos(rad(a0))).toFixed(1)} ${(cy + r * Math.sin(rad(a0))).toFixed(1)}A${r} ${r} 0 1 1 ${(cx + r * Math.cos(rad(a1))).toFixed(1)} ${(cy + r * Math.sin(rad(a1))).toFixed(1)}`;
-  const L = (Math.PI * r * (a1 - a0)) / 180, p = Math.max(0.005, Math.min(1, pct)), end = a0 + (a1 - a0) * Math.min(1, pct);
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${big}: ${sub}`}>
-      <defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#f06fb0" /><stop offset=".45" stopColor="#8f7cf7" /><stop offset="1" stopColor="#3ecf8e" /></linearGradient></defs>
-      {Array.from({ length: 49 }, (_, i) => { const a = rad(a0 + ((a1 - a0) * i) / 48), r1 = r + 14, r2 = r + (i % 6 ? 17 : 21); return <line key={i} x1={cx + r1 * Math.cos(a)} y1={cy + r1 * Math.sin(a)} x2={cx + r2 * Math.cos(a)} y2={cy + r2 * Math.sin(a)} stroke={`rgba(255,255,255,${i % 6 ? 0.14 : 0.3})`} strokeWidth="1" />; })}
-      <path d={arc} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="12" strokeLinecap="round" />
-      <path className="arcp" d={arc} fill="none" stroke="url(#ag)" strokeWidth="12" strokeLinecap="round" style={{ '--L': L.toFixed(1), '--o': (L * (1 - p)).toFixed(1) } as CSSProperties} />
-      <circle cx={cx + r * Math.cos(rad(end))} cy={cy + r * Math.sin(rad(end))} r="5" fill="#fff" style={{ opacity: 0, animation: 'fadeS .4s 1.6s forwards' }} />
-      <text x={cx} y={cy - 14} textAnchor="middle" fill="#f5f5f3" fontSize="36" fontWeight="300" fontFamily="Inter">{big}</text><text x={cx} y={cy + 6} textAnchor="middle" fill="#8b8d92" fontSize="10.5" fontFamily="Inter">{sub}</text>
-    </svg>
-  );
-}
-
-function Hero() {
-  const s = useStore(), { data, scope } = s, n = numbers(data, scope), acc = accountability(data, scope), IS = issues(data, scope, s.session.companies);
+function Greeting() {
+  const s = useStore(), { data, scope } = s, n = numbers(data, scope), IS = issues(data, scope, s.session.companies);
   const pending = data.approvals.filter((a) => inScope(scope, a) && ['submitted', 'under_review'].includes(a.status)).length, crit = IS.filter((i) => i.level === 'crit').length;
-  const slides: [string, [string | number, string][]][] = [
-    ['Tender desk', [[n.open.length, 'Open bids'], [n.due14, 'Close ≤ 14d'], [n.withEntity, 'With entity'], [n.statusUnknown, 'Status unknown']]],
-    ['Follow-through', [[acc.open.length, 'Open matters'], [acc.open.length - acc.owned, 'No owner'], [acc.stale, 'Stale'], [acc.critical, 'Critical']]],
-    ['Decisions', [[pending, 'Waiting'], [IS.length, 'Issues'], [crit, 'Critical'], [n.winRate === null ? '—' : Math.round(n.winRate * 100) + '%', 'Win rate']]],
-  ];
-  const [slide, setSlide] = useState(0);
   const req = data.requests.find((r) => inScope(scope, r) && !r.answeredAt);
   const line = `${n.open.length} open bids · ${pending} decision${pending === 1 ? '' : 's'} waiting · ${crit} critical${n.next ? ` · next close ${n.next.entityName} in ${daysTo(n.next.deadlineOn!)}d` : ''}${req ? ` · ${fd(req.requestedAt)} request open ${-daysTo(req.requestedAt.slice(0, 10))}d` : ''}`;
-  
-  const h = new Date().getHours(), cur = slides[slide % slides.length];
+  const h = new Date().getHours();
+  return (
+    <div className="greet">
+      <div className="eyebrow">{scope.group ? `${s.session.organization.name || 'Group'} · portfolio` : s.company!.name}</div>
+      <h2>{h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}, <span className="gw">{s.session.user.shortName || s.session.user.name}</span></h2>
+      <div className="term mono">{line}</div>
+    </div>
+  );
+}
+
+type View = 'space' | 'to-map' | 'map' | 'to-space';
+/** The globe opens the overview once a session, then flies down into the Uganda map. "Globe" keeps it in space. */
+function Stage({ globePins, children }: { globePins: GlobePin[]; children: React.ReactNode }) {
+  const s = useStore(), { data, scope } = s, n = numbers(data, scope), IS = issues(data, scope, s.session.companies);
+  const pending = data.approvals.filter((a) => inScope(scope, a) && ['submitted', 'under_review'].includes(a.status)).length, crit = IS.filter((i) => i.level === 'crit').length;
+  const [view, setView] = useState<View>(() => (keep.get('hsf.stage') === 'globe' || !keep.get('hsf.intro', true) ? 'space' : 'map'));
+  useEffect(() => {
+    if (view !== 'space' || keep.get('hsf.stage') === 'globe') return;
+    keep.set('hsf.intro', '1', true);
+    const t = window.setTimeout(() => setView((v) => (v === 'space' ? 'to-map' : v)), 1900);
+    return () => window.clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const at = view === 'to-map' || view === 'map' ? 'map' : 'space';
+  const toGlobe = () => { keep.set('hsf.stage', 'globe'); setView((v) => (v === 'map' || v === 'to-map' ? 'to-space' : v)); };
+  const toMap = () => { keep.set('hsf.stage', 'uganda'); setView((v) => (v === 'space' || v === 'to-space' ? 'to-map' : v)); };
+  const cos = scope.group ? s.session.companies.filter((co) => scope.companyIds.has(co.id)).length : 1;
+  return (
+    <section className="stage" data-view={view} aria-label="Where the group is bidding">
+      <Globe at={at} pins={globePins} label={`Uganda · ${n.open.length} open bid${n.open.length === 1 ? '' : 's'}`} onArrived={(a) => setView(a === 'map' ? 'map' : 'space')} />
+      <div className="stmap" inert={view !== 'map'}>{children}</div>
+      <div className="hud" aria-hidden={at === 'map'}>
+        <div className="eyebrow">Open pipeline</div>
+        <div className="hnum">{n.pipeline.totals.length ? <CountText text={moneyList(n.pipeline.totals)} /> : '—'}</div>
+        <div className="hsub">{n.open.length} open bid{n.open.length === 1 ? '' : 's'} · {cos} compan{cos === 1 ? 'y' : 'ies'}{n.pipeline.unrecorded > 0 && <> · <span className="warnt">{n.pipeline.unrecorded} with no value recorded</span></>}</div>
+      </div>
+      <div className="hchips" aria-hidden={at === 'map'}>
+        <span><b>{pending}</b>decision{pending === 1 ? '' : 's'} waiting</span>
+        <span><b>{crit}</b>critical</span>
+        <span><b>{n.statusUnknown}</b>passed, no status</span>
+        <span><b>{n.winRate === null ? '—' : Math.round(n.winRate * 100) + '%'}</b>win rate</span>
+      </div>
+      <div className="viewsw seg3" role="group" aria-label="Globe or Uganda map">
+        <button className={at === 'space' ? 'on' : ''} aria-pressed={at === 'space'} onClick={toGlobe}>Globe</button>
+        <button className={at === 'map' ? 'on' : ''} aria-pressed={at === 'map'} onClick={toMap}>Uganda</button>
+      </div>
+    </section>
+  );
+}
+
+const STICK_LABEL: Record<string, string> = { prep: 'Preparing', opp: 'Opportunity', sub: 'Submitted', eval: 'Evaluation', won: 'Awarded', lost: 'Lost' };
+const DECIDED_DOT = '#8e8e94';
+const day = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`);
+
+const SIT_TABS = [{ key: 'company', label: 'Company' }, { key: 'client', label: 'Client' }, { key: 'town', label: 'Town' }, { key: 'type', label: 'Type' }];
+
+function Insights() {
+  const s = useStore(), { data, scope } = s, n = numbers(data, scope), acc = accountability(data, scope), reveal = useReveal<HTMLDivElement>();
+  const cos = s.session.companies.filter((co) => scope.companyIds.has(co.id));
+  const [sit, setSit] = useState('company'), [calAt, setCalAt] = useState(() => { const d = day(today()); return new Date(d.getFullYear(), d.getMonth(), 1); });
+
+  // Bids by stage.
+  const sticks = STAGES.map((st) => { const L = n.all.filter((o) => o.stageId === st.id), v = sumByCurrency(L.map((o) => ({ amountMinor: o.estimatedValueMinor, currency: o.currency })));
+    return { key: st.id, label: STICK_LABEL[st.id] ?? st.name, value: L.length, detail: L.length ? `${v.totals.length ? moneyList(v.totals) : 'No value recorded'}${v.unrecorded && v.totals.length ? ` · ${v.unrecorded} without a value` : ''}` : undefined }; });
+
+  // Working days since closing, for bids sitting with an entity.
   const waiting = useMemo(() => { const E: Record<string, number[]> = {}; data.opportunities.filter((o) => inScope(scope, o) && (o.stageId === 'sub' || o.stageId === 'eval') && o.deadlineOn).forEach((o) => (E[o.entityName] ??= []).push(workingDaysSince(o.deadlineOn!, today()))); return Object.entries(E).map(([e, w]) => [e, Math.max(...w), w.length] as const).sort((a, b) => b[1] - a[1]).slice(0, 6); }, [data, scope]);
   const CL = data.opportunities.filter((o) => inScope(scope, o)).flatMap((o) => clocks(o).filter((k) => k.key !== 'close' || k.level !== 'ok').map((k) => ({ ...k, o }))).sort((a, b) => RANK[b.level] - RANK[a.level]).slice(0, 4);
-  return (
-    <div id="hero" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
 
-      <div className="herorow">
-        <div className="hero">
-          <div className="dots">{slides.map((x, i) => <button key={i} className={i === slide % slides.length ? 'on' : ''} title={x[0]} aria-label={x[0]} onClick={() => setSlide(i)} />)}</div>
-          <Orb accent={s.company?.accent ?? '#EA6868'} />
-          <div className="hi">
-            <div className="eyebrow" style={{ color: 'rgba(255,255,255,.7)' }}>{scope.group ? `${s.session.organization.name || 'Group'} · portfolio` : s.company!.name}</div>
-            <h2 style={{ marginTop: 8 }}>{h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}, {s.session.user.shortName || s.session.user.name}</h2>
-            <div className="term mono" aria-label={line}>{line}</div>
-            <div className="slide" key={slide}><div className="sl">{cur[0]}</div><div className="pills">{cur[1].map((p) => <div className="pl" key={p[1]}><b>{p[0]}</b>{p[1]}</div>)}</div></div>
+  // Deadlines, twelve weeks back to four ahead.
+  const now = day(today()), dow = (now.getDay() + 6) % 7, start = new Date(now); start.setDate(now.getDate() - dow - 12 * 7);
+  const weeks = Array.from({ length: 17 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i * 7); return d; });
+  let earlier = 0;
+  const matrix = cos.map((co) => {
+    const cells: MatrixItem[][] = weeks.map(() => []);
+    n.all.filter((o) => o.companyId === co.id && o.deadlineOn).forEach((o) => {
+      const i = Math.floor((day(o.deadlineOn!).getTime() - start.getTime()) / 864e5 / 7);
+      if (i < 0) { earlier++; return; } if (i >= weeks.length) return;
+      const decided = o.stageId === 'won' || o.stageId === 'lost', lv = health(o);
+      cells[i].push({ title: `${o.entityName}: ${o.title}`, color: decided ? DECIDED_DOT : HC[lv], status: decided ? stageOf(o.stageId).name : HL[lv] });
+    });
+    return { key: co.id, label: co.name, accent: co.accent, cells };
+  }).filter((r) => r.cells.some((c) => c.length)).sort((a, b) => b.cells.flat().length - a.cells.flat().length);
+
+  // PPDA file readiness by document group.
+  const groups = [...new Set([...data.complianceItems].sort((a, b) => a.sortOrder - b.sortOrder).map((i) => i.grp))];
+  const axes = groups.map((g) => {
+    const ids = new Set(data.complianceItems.filter((i) => i.grp === g).map((i) => i.id)), L = data.compliance.filter((l) => scope.companyIds.has(l.companyId) && ids.has(l.itemId) && l.status !== 'not_required');
+    const on = L.filter((l) => l.status === 'on_file').length, prog = L.filter((l) => l.status === 'in_progress').length;
+    return { key: g, label: g, a: L.length ? on / L.length : 0, b: L.length ? (on + prog) / L.length : 0, detail: `${on} of ${L.length} on file${prog ? `, ${prog} in progress` : ''}` };
+  });
+  const fileTotal = axes.reduce((a, x) => a + Number(x.detail.split(' of ')[1].split(' ')[0]), 0), fileOn = axes.reduce((a, x) => a + Number(x.detail.split(' ')[0]), 0);
+
+  // The bidding year: every bid due this calendar year, by when it fell due and how it ended.
+  const year = Number(today().slice(0, 4));
+  const yearItems: ClockItem[] = n.all.filter((o) => o.deadlineOn?.startsWith(String(year))).map((o) => ({ date: o.deadlineOn!.slice(0, 10), title: `${o.entityName}: ${o.title}`, kind: o.stageId === 'won' ? 'won' : o.stageId === 'lost' ? 'lost' : 'open' }));
+  const perMonth = Array.from({ length: 12 }, (_, m) => yearItems.filter((x) => +x.date.slice(5, 7) === m + 1).length), busiest = perMonth.indexOf(Math.max(...perMonth));
+  const yWon = yearItems.filter((x) => x.kind === 'won').length, yLost = yearItems.filter((x) => x.kind === 'lost').length;
+
+  // Calendar: every bid with a deadline, coloured as in the timeline.
+  const calItems: CalItem[] = n.all.filter((o) => o.deadlineOn).map((o) => { const decided = o.stageId === 'won' || o.stageId === 'lost', lv = health(o); return { date: o.deadlineOn!.slice(0, 10), title: `${o.entityName}: ${o.title}`, color: decided ? DECIDED_DOT : HC[lv], status: decided ? stageOf(o.stageId).name : HL[lv] }; });
+
+  // Where the open bids sit, by the chosen dimension, against the average.
+  const sitRows = (() => {
+    const by: Record<string, number> = {}, keyOf = (o: Opportunity) => sit === 'company' ? s.companyOf(o.companyId)?.name ?? '—' : sit === 'client' ? o.entityName || 'Not recorded' : sit === 'town' ? o.location || 'Not recorded' : TYPE_SHORT[o.procurementType as keyof typeof TYPE_SHORT] ?? (o.procurementType || 'Not recorded');
+    n.open.forEach((o) => { const k = keyOf(o); by[k] = (by[k] ?? 0) + 1; });
+    const L = Object.entries(by).sort((a, b) => b[1] - a[1]), avg = L.length ? n.open.length / L.length : 0;
+    return { rows: L.slice(0, 7), more: Math.max(0, L.length - 7), avg };
+  })();
+
+  return (
+    <div className="insights" ref={reveal}>
+      <FyPanel bids={n.all} />
+      <FeedPanels i={1} />
+
+      <div className="panel ins" style={{ '--i': 0 } as CSSProperties}>
+        <div className="ph"><div><div className="eyebrow">Every bid in scope</div><h3>Where the bids are</h3></div><span className="pchip">{n.all.length}</span></div>
+        <Lightsticks bars={sticks} split={4} caption="Bids by stage" onPick={() => (scope.group ? s.toast('Open a company to see its pipeline') : s.go('pipeline'))} />
+        <p className="lede sm">{n.winRate === null ? 'No bid has been decided yet.' : `Win rate ${Math.round(n.winRate * 100)}%: ${n.won.length} awarded of ${n.decided.length} decided.`}</p>
+      </div>
+      <div className="panel ins arcc" style={{ '--i': 1 } as CSSProperties}>
+        <div className="ph" style={{ marginBottom: 0 }}><div><div className="eyebrow">Open operational matters</div><h3>Accountability coverage</h3></div></div>
+        <HalfGauge pct={acc.open.length ? acc.coverage : 0} big={acc.open.length ? `${Math.round(acc.coverage * 100)}%` : '—'} label={acc.open.length ? `${acc.full} of ${acc.open.length} fully owned` : 'No open matters'} />
+        <p className="lede sm" style={{ textAlign: 'center', margin: '-2px 0 10px' }}>Fully owned means an owner, a date and an update in the last 7 days.</p>
+        <div className="ax"><span>No owner<b>{acc.open.length - acc.owned}</b></span><span style={{ textAlign: 'center' }}>No date<b>{acc.open.length - acc.dated}</b></span><span style={{ textAlign: 'right' }}>Stale &gt; 7 days<b>{acc.stale}</b></span></div>
+      </div>
+      <div className="panel ins" style={{ '--i': 2 } as CSSProperties}>
+        {scope.group ? <>
+          <div className="ph"><div><div className="eyebrow">Working days since closing</div><h3>Waiting on clients</h3></div></div>
+          {waiting.length ? <ThinLines caption="Working days each entity has held a bid since it closed" unit="wd" refs={[20, 30]} rows={waiting.map(([e, w, k]) => ({ key: e, label: `${e}${k > 1 ? ` ×${k}` : ''}`, value: w, color: w > 30 ? HC.crit : w > 20 ? HC.warn : HC.ok, detail: w > 30 ? 'Past 30 wd: ask the PDU' : w > 20 ? 'Past the usual 20 wd evaluation' : 'Within the usual evaluation time' }))} />
+            : <p className="mut" style={{ fontSize: 12, padding: '20px 0' }}>No bids are with an entity.</p>}
+          <div className="rlab" style={{ marginTop: 10 }}><span>Evaluation usually 20 wd</span><span>Ask the PDU past 30</span></div>
+        </> : <>
+          <div className="ph" style={{ marginBottom: 2 }}><div><div className="eyebrow">PPDA timelines</div><h3>Statutory clocks</h3></div><span className="pchip" style={{ marginLeft: 'auto' }}>{CL.length}</span></div>
+          {CL.map((k, i) => <div key={i} className="clk cl" style={{ cursor: 'pointer' }} onClick={() => s.select(k.o.id)}><span className="itile" style={c(HC[k.level])}><PathIcon d={CLOCK_ICON[k.key] ?? CLOCK_ICON.close} /></span><div style={{ minWidth: 0 }}><div className="iv" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{k.title}</div><div className="mut" style={{ fontSize: 10.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{k.o.title}</div></div><Dpill level={k.level}>{k.value}</Dpill></div>)}
+          {!CL.length && <p className="mut" style={{ fontSize: 12, padding: '20px 0' }}>No statutory clocks running.</p>}
+        </>}
+      </div>
+
+      <div className="panel ins wide" style={{ '--i': 0 } as CSSProperties}>
+        <div className="ph"><div><div className="eyebrow">Your bidding year</div><h3>When bids fell due in {year}</h3></div><span className="pchip">{yearItems.length}</span></div>
+        {yearItems.length ? <div className="ybody">
+          <div>
+            <YearClock year={year} items={yearItems} todayIso={today()} caption={`Bids due in ${year}, by part of the month`} />
+            <div className="dmx-legend" style={{ justifyContent: 'center' }}><span><i style={{ background: CLOCK_COL.open }} />Open or not decided</span><span><i style={{ background: CLOCK_COL.won }} />Awarded</span><span><i style={{ background: CLOCK_COL.lost }} />Lost</span></div>
           </div>
-        </div>
-        <div className="panel arcc" style={{ animationDelay: '.08s' }}>
-          <div className="ph" style={{ marginBottom: 0 }}><div><div className="eyebrow">Open operational matters</div><h3 style={{ marginTop: 6 }}>Accountability coverage</h3></div></div>
-          {acc.open.length ? <ArcGauge pct={acc.coverage} big={`${Math.round(acc.coverage * 100)}%`} sub={`${acc.full} of ${acc.open.length} have an owner, a date and a fresh update`} /> : <ArcGauge pct={0} big="—" sub="No open matters recorded" />}
-          <div className="ax"><span>No owner<b>{acc.open.length - acc.owned}</b></span><span style={{ textAlign: 'center' }}>No date<b>{acc.open.length - acc.dated}</b></span><span style={{ textAlign: 'right' }}>Stale &gt; 7 days<b>{acc.stale}</b></span></div>
-        </div>
-        <div className="panel" style={{ animationDelay: '.14s' }}>
-          {scope.group ? <>
-            <div className="ph" style={{ marginBottom: 6 }}><div><div className="eyebrow">Working days since closing</div><h3 style={{ marginTop: 6 }}>Waiting on clients</h3></div></div>
-            <div className="pbars">{waiting.map(([e, w, k], i) => { const mx = Math.max(30, ...waiting.map((x) => x[1])); return <div className="pb" key={e} style={{ gridTemplateColumns: '70px 1fr 52px' }}><span className="lab">{e}{k > 1 ? ` ×${k}` : ''}</span><div className="tr" style={{ height: 10 }}><i style={{ left: 0, width: `${(100 * w) / mx}%`, background: w > 30 ? '#e5484d' : w > 20 ? '#e2b35a' : '#3ecf8e', transformOrigin: 'left', animationDelay: `${i * 90}ms` }} /></div><span className="val" style={{ color: w > 30 ? '#f1898c' : w > 20 ? '#ecc77f' : '#6fe0ab' }}>{w} wd</span></div>; })}</div>
-            {!waiting.length && <p className="mut" style={{ fontSize: 12, padding: '20px 0' }}>No bids are with an entity.</p>}
-            <div className="rlab" style={{ marginTop: 12 }}><span>Evaluation usually 20 wd</span><span>Ask the PDU past 30</span></div>
-          </> : <>
-            <div className="ph" style={{ marginBottom: 2 }}><div><div className="eyebrow">PPDA timelines</div><h3 style={{ marginTop: 6 }}>Statutory clocks</h3></div><span className="pchip" style={{ marginLeft: 'auto' }}>{CL.length}</span></div>
-            {CL.map((k, i) => <div key={i} className="clk cl" style={{ cursor: 'pointer' }} onClick={() => s.select(k.o.id)}><span className="itile" style={c(HC[k.level])}><PathIcon d={CLOCK_ICON[k.key] ?? CLOCK_ICON.close} /></span><div style={{ minWidth: 0 }}><div className="iv" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{k.title}</div><div className="mut" style={{ fontSize: 10.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{k.o.title}</div></div><Dpill level={k.level}>{k.value}</Dpill></div>)}
-            {!CL.length && <p className="mut" style={{ fontSize: 12, padding: '20px 0' }}>No statutory clocks running.</p>}
-          </>}
-        </div>
+          <div className="ycards">
+            <div className="ycard">
+              <div className="yc-top"><span className="eyebrow">Busiest month</span><span className="pchip">{perMonth[busiest]} due</span></div>
+              <div className="yc-big">{['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][busiest]}</div>
+              <div className="yc-meta"><span>Share of the year</span><b>{Math.round((100 * perMonth[busiest]) / yearItems.length)}%</b></div>
+              <div className="yc-line"><i style={{ width: `${(100 * perMonth[busiest]) / yearItems.length}%` }} /></div>
+            </div>
+            <div className="ycard">
+              <div className="yc-top"><span className="eyebrow">Results so far</span><span className="pchip">{yWon + yLost} of {yearItems.length} decided</span></div>
+              <div className="yc-big">{yWon} won <span>· {yLost} lost</span></div>
+              <div className="yc-seg" aria-hidden="true">{yearItems.slice().sort((a, b) => ({ won: 0, lost: 1, open: 2 })[a.kind] - ({ won: 0, lost: 1, open: 2 })[b.kind]).map((x, i) => <i key={i} className={x.kind} style={{ animationDelay: `${i * 35}ms` }} />)}</div>
+              <div className="yc-meta"><span>Each mark is one bid due this year</span></div>
+            </div>
+          </div>
+        </div> : <p className="mut" style={{ fontSize: 12, padding: '20px 0' }}>No bid falls due in {year}.</p>}
+      </div>
+      <div className="panel ins" style={{ '--i': 1 } as CSSProperties}>
+        <div className="ph"><div><div className="eyebrow">Deadlines</div><h3>Bid calendar</h3></div></div>
+        <MonthCal month={calAt} items={calItems} todayIso={today()} caption="Bid deadlines" onMove={(by) => setCalAt((d) => new Date(d.getFullYear(), d.getMonth() + by, 1))} />
+        <div className="dmx-legend"><span><i style={{ background: HC.ok }} />{HL.ok}</span><span><i style={{ background: HC.warn }} />{HL.warn}</span><span><i style={{ background: HC.crit }} />{HL.crit}</span><span><i style={{ background: DECIDED_DOT }} />Decided</span></div>
+      </div>
+
+      <div className="panel ins wide" style={{ '--i': 0 } as CSSProperties}>
+        <div className="ph"><div><div className="eyebrow">Open bids</div><h3>Where the bids sit</h3><p className="lede sm" style={{ margin: '4px 0 0' }}>How many open bids fall in each group. Point to a row to read it.</p></div><span className="pchip">{n.open.length}</span></div>
+        <ChartTabs label="Group open bids by" tabs={SIT_TABS} value={sit} onChange={setSit} />
+        {sitRows.rows.length ? <ThinLines key={sit} className="sit" caption={`Open bids by ${sit}`} unit="open" refs={[sitRows.avg]} refLabel={(x) => `avg ${x.toFixed(1)}`}
+          rows={sitRows.rows.map(([k, v]) => { const d = v - sitRows.avg; return { key: k, label: k, value: v, color: '#e8843c', sub: `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} against the average`, detail: `${v} open bid${v === 1 ? '' : 's'}` }; })} />
+          : <p className="mut" style={{ fontSize: 12, padding: '20px 0' }}>No open bids.</p>}
+        {sitRows.more > 0 && <p className="lede sm" style={{ margin: '8px 0 0' }}>{sitRows.more} more with fewer bids.</p>}
+      </div>
+      <div className="panel ins" style={{ '--i': 1 } as CSSProperties}>
+        <div className="ph"><div><div className="eyebrow">PPDA file readiness</div><h3>Documents on file</h3></div><span className="pchip">{fileOn}/{fileTotal}</span></div>
+        {axes.length && fileTotal ? <Radar caption="Share of PPDA documents on file, by group" axes={axes} series={['On file', 'On file or in progress']} />
+          : <p className="mut" style={{ fontSize: 12, padding: '20px 0' }}>No company file has been started.</p>}
+        <p className="lede sm" style={{ margin: '4px 0 0' }}>Across {cos.length} compan{cos.length === 1 ? 'y' : 'ies'}. Open a company file to see each document.</p>
+      </div>
+
+      <div className="panel ins full" style={{ '--i': 0 } as CSSProperties}>
+        <div className="ph"><div><div className="eyebrow">Bid deadlines, by week</div><h3>The last twelve weeks and the next four</h3></div></div>
+        {matrix.length ? <DotMatrix caption="Bid deadlines by company and week" rows={matrix} weeks={weeks} nowCol={12 + (dow + 0.5) / 7}
+          legend={[{ label: HL.ok, color: HC.ok }, { label: HL.warn, color: HC.warn }, { label: HL.crit, color: HC.crit }, { label: 'Decided', color: DECIDED_DOT }]} />
+          : <p className="mut" style={{ fontSize: 12, padding: '20px 0' }}>No bid deadlines fall in these sixteen weeks.</p>}
+        {earlier > 0 && <p className="lede sm" style={{ margin: '6px 0 0' }}>{earlier} earlier deadline{earlier === 1 ? ' is' : 's are'} not shown.</p>}
       </div>
     </div>
   );
@@ -279,7 +404,7 @@ function BidDetail({ o }: { o: Opportunity }) {
           return <div key={st[0]} className={`ss ${done ? 'd' : ''} ${cur ? 'cur d half' : ''} ${x ? 'x' : ''}`} title={st[2]}><i /><b>{st[1]}</b><small>{dt ? fd(dt) : x ? (o.submitted === 0 ? 'not submitted' : 'lost') : cur ? 'now' : ''}</small></div>; })}</div>
         <div className="trow" style={{ gridTemplateColumns: r !== null ? 'minmax(0,1.2fr) minmax(0,1fr)' : '1fr', gap: 16, marginTop: 12 }}>
           <div>{CL.length ? CL.map((x) => <div className="clk" key={x.key}><span className="itile" style={c(HC[x.level])}><PathIcon d={CLOCK_ICON[x.key] ?? CLOCK_ICON.close} /></span><div><div className="iv">{x.title}</div><div className="mut" style={{ fontSize: 11 }}>{x.detail}</div></div><Dpill level={x.level}>{x.value}</Dpill></div>) : <p className="mut" style={{ fontSize: 11.5 }}>No statutory clocks running on this bid.</p>}</div>
-          {r !== null && <div><div className="eyebrow" style={{ marginBottom: 10 }}>Bid risk</div><div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 10 }}><b style={{ font: '300 28px Inter', color: 'var(--ivory)' }}>{r}</b><span className="mut">/ 100 · {riskLabel(r)}</span></div><RiskBar r={r} /><div className="rlab"><span>Low</span><span>High</span></div>
+          {r !== null && <div><div className="eyebrow" style={{ marginBottom: 10 }}>Bid risk</div><div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 10 }}><b style={{ font: '500 28px var(--font-sans)', letterSpacing: '-.03em', color: 'var(--ivory)' }}>{r}</b><span className="mut">/ 100 · {riskLabel(r)}</span></div><RiskBar r={r} /><div className="rlab"><span>Low</span><span>High</span></div>
             <p className="mut" style={{ fontSize: 10.8, marginTop: 8 }}>Weighs time to closing, the document checklist, a missing owner or value and, after closing, how long evaluation has run.</p></div>}
         </div>
       </div>
@@ -305,33 +430,7 @@ function BidDetail({ o }: { o: Opportunity }) {
   );
 }
 
-// ───────────── overview cards and company comparison ─────────────
-function Overview() {
-  const s = useStore(), { data, scope } = s, n = numbers(data, scope), acc = accountability(data, scope), relief = useRelief(), nx = n.next;
-  const toPipeline = () => (scope.group ? s.toast('Open a company to see its pipeline') : s.go('pipeline'));
-  const p = nx ? TOWN[nx.location] ?? TOWN.Kampala : null, w = 230, hh = 150;
-  return (
-    <>
-      <div className="ph"><h3>Activity overview</h3><span className="mut" style={{ fontSize: 11 }}>Every figure is worked out from stored records. Click a card to see them.</span></div>
-      <div className="cards">
-        <div className="kc" onClick={toPipeline} style={{ cursor: 'pointer' }}><div className="kt"><i>◎</i>Open bids</div><div className="kb" style={{ padding: 0, border: 0 }}><span className="big">{n.open.length}</span><div className="stats"><Sx value={n.withEntity} label="With the entity" color={HC.ok} /><Sx value={n.preparing} label="Preparing" color="#7d7f84" /></div></div>
-          {scope.group ? <TicksMulti parts={s.session.companies.map((co) => [n.open.filter((o) => o.companyId === co.id).length, co.accent])} /> : <Ticks n={n.withEntity} of={n.open.length} color={HC.ok} />}</div>
-        <div className="kc" style={{ animationDelay: '.08s' }}><div className="kt"><i>⚠</i>At risk</div><div className="kb" style={{ padding: 0, border: 0 }}><Gauge pct={n.atRisk.length / Math.max(1, n.open.length)} color={HC.crit} value={n.atRisk.length} label="Bids" /><div className="stats"><Sx value={n.statusUnknown} label="Status unknown" color={HC.warn} /><Sx value={n.due14} label="Close ≤ 14 days" color={HC.crit} /><Sx value={acc.critical} label="Critical matters" color="#7d7f84" /></div></div></div>
-        <div className="kc" style={{ animationDelay: '.16s', cursor: 'pointer' }} onClick={() => s.go('brief')}><div className="kt"><i>↙</i>Follow-through</div><div className="kb" style={{ padding: 0, border: 0 }}><span className="big">{Math.round(acc.coverage * 100)}<small>%</small></span><div className="stats"><Sx value={acc.open.length} label="Open matters" color={HC.ok} /><Sx value={acc.open.length - acc.owned} label="No owner" color="#7d7f84" /></div></div><Ticks n={acc.coverage} of={1} color={acc.coverage >= 0.7 ? HC.ok : HC.warn} /></div>
-        <div className="kc" style={{ animationDelay: '.24s' }}><div className="kt"><i>✓</i>Win rate</div><div className="kb" style={{ padding: 0, border: 0 }}><Gauge pct={n.winRate ?? 0} color={HC.ok} value={n.winRate === null ? '—' : Math.round(n.winRate * 100)} label="%" /><div className="stats"><Sx value={n.won.length} label="Won" color={HC.ok} /><Sx value={n.decided.length - n.won.length} label="Lost / not submitted" color="#7d7f84" /></div></div></div>
-        {nx && p ? <div className="kc tile" style={{ animationDelay: '.32s' }} onClick={() => s.open(scope.group ? nx.companyId : s.company!.id, 'command', nx.id)}>
-          <svg viewBox={`${p[0] - w / 2} ${p[1] - hh / 2} ${w} ${hh}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="-600" y="-400" width="2200" height="1500" fill="#0b0c0e" />{relief && <image href={relief} x="-420" y="-220" width="1840" height="1080" preserveAspectRatio="none" />}<circle cx={p[0]} cy={p[1]} r="6" fill="none" stroke={HC[health(nx)]} strokeWidth="2.5" /><circle className="halo" cx={p[0]} cy={p[1]} r="6" fill="none" stroke={HC[health(nx)]} strokeWidth="1.5" /><defs><linearGradient id="tileg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".85" /></linearGradient></defs><rect x={p[0] - w / 2} y={p[1]} width={w} height={hh / 2} fill="url(#tileg)" /></svg>
-          <span className="chip">◈ Next deadline</span><div className="tl"><b>{nx.title} — {nx.location}</b><small><Flag color={s.companyOf(nx.companyId).accent}>{nx.entityName}</Flag><span>◷ {daysTo(nx.deadlineOn!)}d left</span></small></div>
-        </div> : <div className="kc tile"><div className="tl"><b>No upcoming deadline</b></div></div>}
-      </div>
-      <div className="legend2" style={{ marginTop: 2 }}>
-        <span>Open pipeline <b className="iv" style={{ fontWeight: 500 }}>{moneyList(n.pipeline.totals)}</b></span><span>Weighted <b className="iv" style={{ fontWeight: 500 }}>{moneyList(n.weighted.totals)}</b></span>
-        {n.pipeline.unrecorded > 0 && <span style={{ color: '#e8c27d' }}>{n.pipeline.unrecorded} open bid{n.pipeline.unrecorded === 1 ? ' has' : 's have'} no value recorded, so these totals understate the pipeline</span>}
-      </div>
-    </>
-  );
-}
-
+// ───────────── company comparison ─────────────
 function Comparison() {
   const s = useStore(), { data, scope } = s;
   const rows = s.session.companies.filter((co) => scope.companyIds.has(co.id)).map((co) => { const sc = { group: false, companyIds: new Set([co.id]) }; return { co, n: numbers(data, sc), acc: accountability(data, sc) }; });
@@ -339,7 +438,7 @@ function Comparison() {
   return (
     <div className="panel" id="cmp" style={{ animationDelay: '.15s' }}>
       <div className="ph"><h3>Companies side by side</h3><span className="mut" style={{ fontSize: 11 }}>Click a row to open that company’s dashboard</span></div>
-      <div style={{ overflowX: 'auto' }}><table className="cmp"><thead><tr><th>Company</th><th>Open pipeline</th><th>Weighted</th><th>Open bids</th><th>Open matters</th><th>Fully owned</th><th>Health</th><th /></tr></thead><tbody>
+      <div style={{ overflowX: 'auto' }}><table className="cmp"><thead><tr><th>Company</th><th>Open pipeline</th><th>Weighted</th><th>Open bids</th><th>Open matters</th><th>Fully owned</th><th>PPDA file</th><th>Health</th><th /></tr></thead><tbody>
         {rows.map(({ co, n, acc }, i) => { const cnt: Record<Level, number> = { ok: 0, warn: 0, crit: 0 }; n.open.forEach((o) => cnt[health(o)]++); const ugx = n.pipeline.totals.find((t) => t.currency === 'UGX')?.minor ?? 0;
           return (
             <tr key={co.id} className="cl" onClick={() => s.open(co.id)} style={{ animation: `up .4s ${i * 60}ms backwards` }}>
@@ -347,6 +446,7 @@ function Comparison() {
               <td style={{ minWidth: 150 }}><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><div className="pbar" style={{ flex: 1 }}><span style={{ width: `${(100 * ugx) / mx}%`, background: co.accent }} /></div><span className="iv">{moneyList(n.pipeline.totals, true)}</span></div></td>
               <td>{moneyList(n.weighted.totals, true)}</td><td>{n.open.length}{n.pipeline.unrecorded ? <span className="mut"> · {n.pipeline.unrecorded} no value</span> : ''}</td><td>{acc.open.length}</td>
               <td style={{ color: acc.coverage >= 0.7 ? HC.ok : HC.warn }}>{acc.open.length ? Math.round(acc.coverage * 100) + '%' : '—'}</td>
+              <td>{(() => { const L = data.compliance.filter((l) => l.companyId === co.id && l.status !== 'not_required'), on = L.filter((l) => l.status === 'on_file').length; return L.length ? <div className="mline" title={`${on} of ${L.length} documents on file`}><span className="iv">{on}/{L.length}</span><div><i style={{ width: `${(100 * on) / L.length}%` }} /></div></div> : <span className="mut">—</span>; })()}</td>
               <td><div style={{ display: 'flex', gap: 2, width: 90 }}>{(['ok', 'warn', 'crit'] as Level[]).flatMap((h) => Array(cnt[h]).fill(h)).map((h, j) => <span key={j} style={{ flex: 1, height: 12, borderRadius: 1.5, background: HC[h as Level] }} />)}{!n.open.length && <span className="mut">—</span>}</div></td>
               <td><button className="runb"><span className="pl">▶</span>Open</button></td>
             </tr>); })}
@@ -367,9 +467,12 @@ export function Command() {
     return Object.entries(by).map(([town, L]) => ({ town, count: L.length, level: L.reduce<Level>((a, o) => (RANK[health(o)] > RANK[a] ? health(o) : a), 'ok'), accents: [...new Set(L.map((o) => s.companyOf(o.companyId).accent))], selected: L.some((o) => o.id === s.selected), titles: L.map((o) => ({ title: o.title, mark: s.companyOf(o.companyId).mark, level: health(o) })) }));
   }, [data, scope, s.selected]); // eslint-disable-line react-hooks/exhaustive-deps
   const onPin = (town: string) => { const L = data.opportunities.filter((o) => inScope(scope, o) && isOpen(o) && (o.location || 'Kampala') === town); if (!L.length) return; const i = L.findIndex((o) => o.id === s.selected), nxt = L[(i + 1) % L.length]; s.open(scope.group ? nxt.companyId : s.company!.id, 'command', nxt.id); };
+  const globePins = useMemo<GlobePin[]>(() => pins.flatMap((p) => { const ll = townLonLat(p.town); return ll ? [{ lonLat: ll, level: p.level }] : []; }), [pins]);
+  const n = numbers(data, scope);
   return (
     <>
-      <Hero />
+      <Greeting />
+      <Stage globePins={globePins}>
       <UgandaMap pins={pins} focus={sel?.location ?? null} coord={sel ? `${sel.location} · ${sel.entityName}` : '0.3476°N, 32.5825°E · Kampala'} onPin={onPin} onFit={() => s.select(null)}>
         {IS.length > 0 && <div className="ov gl issues">
           <div className="hd" onClick={() => setIssuesOpen(!issuesOpen)}><span style={{ color: 'var(--crit)' }}>⓵</span><b>Issues</b><span className="pchip">{IS.length}</span><span className="mut">{issuesOpen ? '▴' : '▾'}</span></div>
@@ -381,11 +484,17 @@ export function Command() {
         </div>}
         <div className="ov gl legend"><div className="lh">☰ Legend</div>
           <label style={{ cursor: 'default' }}><span className="ring" style={c('#cfd0d2')} /><span>Open bid sites</span></label>
-          {scope.group && <><h6>Companies</h6>{s.session.companies.map((co) => <label key={co.id}><input type="checkbox" checked={s.companyFilter[co.id] !== false} onChange={(e) => s.toggleCompany(co.id, e.target.checked)} /><span className="ring" style={c(co.accent, { borderWidth: 0, background: co.accent, width: 8, height: 8 })} /><span>{co.name}</span></label>)}</>}
+          {scope.group && <><h6>Companies</h6>{s.session.companies.map((co) => <label key={co.id}><input type="checkbox" checked={s.companyFilter[co.id] !== false} onChange={(e) => s.toggleCompany(co.id, e.target.checked)} /><CoMark co={co} size={14} /><span>{co.name}</span></label>)}</>}
           <h6>Operational health</h6>{(['ok', 'warn', 'crit'] as Level[]).map((h) => <label key={h} style={{ cursor: 'default' }}><span className="bar3" style={c(HC[h])} />{h === 'ok' ? 'On track' : h === 'warn' ? 'Watch' : 'At risk'}</label>)}
         </div>
       </UgandaMap>
-      <div className="panel" id="bottom">{sel ? <BidDetail o={sel} /> : <Overview />}</div>
+      </Stage>
+      <div className="legend2 stagenote">
+        <span>Open pipeline <b className="iv">{moneyList(n.pipeline.totals)}</b></span><span>Weighted by stage <b className="iv">{moneyList(n.weighted.totals)}</b></span>
+        {n.pipeline.unrecorded > 0 && <span className="warnt">{n.pipeline.unrecorded} open bid{n.pipeline.unrecorded === 1 ? ' has' : 's have'} no value recorded, so these totals understate the pipeline</span>}
+      </div>
+      {sel && <div className="panel" id="bottom"><BidDetail o={sel} /></div>}
+      <Insights />
       {scope.group && <Comparison />}
       <p className="note">{data.opportunities.some((o) => o.dataStatus === 'unverified') ? 'Records marked “unverified” were loaded from the weekly reports of 8, 23 and 30 Oct and the obligations schedules. They are saved in the database and still need confirming against source documents.' : 'All figures come from saved records.'}</p>
     </>

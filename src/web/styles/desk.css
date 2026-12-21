@@ -1,17 +1,14 @@
 /* Shared workspace controls and compact deal register */
-:root{--mut:#a7abb3;--mut2:#959ba6;--ln:#ffffff19;--ln2:#ffffff30;--mono:Consolas,monospace;color-scheme:dark}
-body{font-family:Inter,"Segoe UI",sans-serif}
-#app.on{animation:none;background:#0e1013;backdrop-filter:none}
-#login{overflow:auto;align-items:safe center;background:radial-gradient(ellipse at 24% 0,#362329,transparent 54%),#0c0e11}
-.lbox{background:#141619;width:min(460px,100%);padding:24px;backdrop-filter:none}
-.lbox h1{font:400 38px Georgia,serif}
+:root{--mut:#a9a7bb;--mut2:#9896ab;--ln:#ffffff17;--ln2:#ffffff2e;--mono:'Geist Mono',ui-monospace,Consolas,monospace;color-scheme:dark}
+body{font-family:var(--font-sans)}
+#app.on{animation:none}
+#login{overflow:auto;align-items:safe center}
+.lbox{width:min(460px,100%);padding:24px}
 .lbox .install{float:right;margin-top:-35px}
 .who{transition:background .14s;padding:10px 13px}
 .who small{font-size:12px}
-.rail{overflow-y:auto;scrollbar-width:thin}
-.rail .ic{flex-shrink:0}
 .view,.hero,.item,.pcard,.card,.mb{animation:none!important}
-.hero{background:linear-gradient(105deg,#50262e,#733741 62%,#37283c);box-shadow:none}
+.hero{background:radial-gradient(90% 120% at 88% 20%,color-mix(in oklab,var(--accent) 55%,transparent) 0%,transparent 60%),linear-gradient(135deg,#161618 0%,#100c20 55%,#09080f 100%);border:1px solid var(--ln);box-shadow:none}
 .hero:after,.hero .term:after,.ticker{display:none}
 .hero .hi{max-width:78%}
 .hero .orb{opacity:.6;right:-63px}
@@ -24,16 +21,16 @@ body{font-family:Inter,"Segoe UI",sans-serif}
 .switchCo,.finder input,.finder select{border:1px solid var(--ln2);border-radius:8px;background:#181b20;padding:9px 12px;min-width:0}
 .switchCo{max-width:175px;font-size:12px}
 .install{position:relative;font-size:12px}
-.install button,.jump,.sources a{color:#95e5c0;font-weight:500;text-decoration:none;padding:6px 0}
+.install button,.jump,.sources a{color:var(--link);font-weight:500;text-decoration:none;padding:6px 0}
 .jump:hover,.sources a:hover,.subject:hover strong,.decision a:hover{text-decoration:underline}
-.how,.notices{background:#1d2126!important;box-shadow:0 14px 30px #0008}
+.how,.notices{background:var(--glass-pop)!important;backdrop-filter:blur(24px) saturate(1.2);box-shadow:0 18px 40px #0009}
 .how{position:absolute;z-index:60;right:0;top:100%;width:min(290px,80vw);padding:16px;border:1px solid var(--ln2);border-radius:12px;font-size:14px}
 .how p{margin:8px 0}
 .desk{max-width:1340px;margin:8px auto 32px}
 .desk header,.finder,.decision,.actions,.sources,.filters{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .desk header,.decision{justify-content:space-between}
 .desk header{margin-bottom:18px}
-.desk h2{font:400 34px/1.25 Georgia,serif;letter-spacing:-.025em}
+.desk h2{font:600 32px/1.15 var(--font-display);letter-spacing:-.04em}
 .desk small,.finder span,.support,.record .subject span{font-size:12px;color:var(--mut);line-height:1.55}
 .filters{border-bottom:1px solid var(--ln2);gap:22px;overflow:auto;flex-wrap:nowrap}
 .filters button{white-space:nowrap;padding:12px 2px;color:var(--mut);border-bottom:2px solid transparent}
@@ -57,17 +54,13 @@ body{font-family:Inter,"Segoe UI",sans-serif}
 .sources{gap:8px 20px}
 .blank{padding:28px 0;color:var(--mut)}
 .tabs button{white-space:nowrap}
-:focus-visible{outline:2px solid #9bdfc3!important;outline-offset:2px}
+:focus-visible{outline:2px solid var(--focus)!important;outline-offset:2px}
 .filters button:focus-visible,.tabs button:focus-visible{outline-offset:-3px}
 body:has(#modal){overflow:hidden}
 @media(min-width:1001px){.desk{padding:10px 24px}.bar .tabs{max-width:100%}.bar{flex-shrink:0}.bar .how{position:fixed;top:68px;right:32px}}
 @media(max-width:1000px){
  #app.on{margin:0;border:0;border-radius:0;min-height:100dvh;overflow:visible}
- .center,#main,.view,.desk,.bar,.rail{min-width:0;max-width:100%}
- .rail{gap:6px;overflow-x:auto;flex-shrink:0}
- .rail .ic{width:38px;height:38px}
- .rail .ic[aria-label="Deals"],.rail .ic[aria-label="Tender watch"],.rail .ic[aria-label="Follow-through"],.rail .ic[aria-label="Team"],.rail .ic[aria-label="Calendar"],.rail .ic[aria-label="Command"],.rail .ic[aria-label="Finance"],.rail .ic[aria-label="Weekly reports"],.rail .ic[aria-label="Pipeline"],.rail .ic[aria-label="Documents"],.rail .ic[aria-label="Contracts"]{display:none}
- .rail .gap{display:block;flex:1}
+ .center,#main,.view,.desk,.bar{min-width:0;max-width:100%}
  .bar{padding:8px 14px;gap:8px 12px}
  .bar .pchip,.bar .crumb{display:none}
  .bar h1{font-size:16px;white-space:normal}
@@ -103,10 +96,8 @@ body:has(#modal){overflow:hidden}
 
 
 .live:before,.icard .rd,.halo,.dotc,.sub .ss.cur i{animation:none}
-@media(max-width:1000px){.rail .ic[aria-current],.rail .ic[title="Deals"],.rail .ic[title="Tender watch"]{display:none}}
 
 .demoFlag{font-size:11px;color:#f2ca81}
-.logo,.hero .sl,.envbar{font-family:"Segoe UI",sans-serif}
 .filters button:last-child{order:-1}
 .filters button:first-child{order:-2}
 .filters button:last-child b{color:#f5be83}

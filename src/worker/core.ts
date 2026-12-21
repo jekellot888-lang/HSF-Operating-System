@@ -9,6 +9,9 @@ export interface Env {
   GMAIL_REFRESH_TOKEN?: string;
   EGP_COMPANY?: string;
   EGP_SENDERS?: string;
+  MS_GRAPH_TENANT_ID?: string;     // Microsoft 365 app registration for the company mailboxes (Worker secrets)
+  MS_GRAPH_CLIENT_ID?: string;
+  MS_GRAPH_CLIENT_SECRET?: string;
   DB: D1Database;
   DOCS: R2Bucket;
   ASSETS: Fetcher;
@@ -91,6 +94,8 @@ export class Input {
     return new Input(body as Record<string, unknown>);
   }
   has(key: string) { return key in this.body && this.body[key] !== undefined; }
+  /** The value as sent, unvalidated. For checks that inspect input before it is parsed. */
+  raw(key: string): unknown { return this.body[key]; }
   text(key: string, opts: { required?: boolean; max?: number } = {}): string {
     const v = this.body[key];
     if (v === undefined || v === null || v === '') { if (opts.required) fail(422, 'required', `${key} is required.`, { field: key }); return ''; }

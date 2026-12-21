@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, type Session } from './api';
+import { logoOf } from './components/CoLogo';
 import { Avatar, Icon } from './components/ui';
 import { Install } from './Install';
 import { issues } from './lib/derive';
@@ -7,7 +8,13 @@ import { COMPANY_VIEWS, GROUP_VIEWS, StoreProvider, VIEW_LABEL, useStore, type V
 import { Command, RightCol, Side, SyncBadge } from './views/Command';
 import { FollowThrough } from './views/FollowThrough';
 import { CompanyFile } from './views/CompanyFile';
-import { Calendar, Contracts, Deals, Documents, Finance, Market, Team, Updates } from './views/Other';
+import { Calendar, Contracts, Documents, Finance, Market, Team, Updates } from './views/Other';
+import { Connections } from './views/Connections';
+import { Buyers } from './views/Buyers';
+import { Contacts } from './views/Contacts';
+import { NotificationPanel, useNotificationAnnouncer } from './components/Notifications';
+import { Deals } from './views/Deals';
+import { Starfield } from './components/Starfield';
 import { Pipeline } from './views/Pipeline';
 
 interface DemoUser { id: string; name: string; initials: string; jobTitle: string; roles: string; companies: number; groupWide: number }
@@ -29,51 +36,66 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   );
 }
 
+/** A panel the user opens or closes, remembered on this device. Closed by default: the overview starts uncluttered. */
+function usePanel(key: string) {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+  return [open, (v: boolean) => { setOpen(v); try { localStorage.setItem(key, v ? '1' : '0'); } catch { /* private mode */ } }] as const;
+}
+
 function Shell() {
   const s = useStore(), { company, view, session } = s, grp = !company;
-  const required:Partial<Record<View,string>>={finance:'finance.view',contracts:'contract.view',documents:'document.view',market:'opportunity.view',deals:'opportunity.view',pipeline:'opportunity.view',brief:'task.view',updates:'update.view',calendar:'task.view'};
+  const required:Partial<Record<View,string>>={finance:'finance.view',contracts:'contract.view',documents:'document.view',market:'opportunity.view',deals:'opportunity.view',contacts:'opportunity.view',buyers:'opportunity.view',connect:'system.admin',pipeline:'opportunity.view',brief:'task.view',updates:'update.view',calendar:'task.view'};
   const views=(grp?GROUP_VIEWS:COMPANY_VIEWS).filter(v=>!required[v]||s.can(required[v]!,company?.id));
   const current: View = views.includes(view) ? view : 'command';
   const nIssues = issues(s.data, s.scope, session.companies).length, unread = s.data.notifications.filter((n) => !n.readAt).length;
   const [notifOpen, setNotifOpen] = useState(false);
+  useNotificationAnnouncer(() => setNotifOpen(true));
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setNotifOpen(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   useEffect(()=>{
     const target=s.selected && current==='command' ? document.getElementById('bottom') : null;
     if(target) {target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}
     else {document.getElementById('main')?.scrollTo(0,0);window.scrollTo(0,0);}
-    document.querySelector('.tabs .on')?.scrollIntoView({inline:'nearest',block:'nearest'});
+    document.querySelector('.dock .on')?.scrollIntoView({inline:'nearest',block:'nearest'});
   },[current,s.page,s.selected]);
-  const body = { command: <Command />, file: <CompanyFile />, brief: <FollowThrough />, pipeline: <Pipeline />, contracts: <Contracts />, documents: <Documents />, market: <Market />, deals: <Deals />, finance: <Finance />, team: <Team />, calendar: <Calendar />, updates: <Updates /> }[current];
+  const body = { command: <Command />, file: <CompanyFile />, brief: <FollowThrough />, pipeline: <Pipeline />, contracts: <Contracts />, documents: <Documents />, market: <Market />, deals: <Deals />, contacts: <Contacts />, buyers: <Buyers />, finance: <Finance />, team: <Team />, calendar: <Calendar />, updates: <Updates />, connect: <Connections /> }[current];
+  const [side, setSide] = usePanel('hsf.side'), [today, setToday] = usePanel('hsf.today');
+  const waiting = s.data.approvals.filter((a) => s.scope.companyIds.has(a.companyId) && ['submitted', 'under_review'].includes(a.status)).length + s.data.deals.filter((d) => s.scope.companyIds.has(d.companyId) && d.chairmanCall === 'waiting').length;
+  const home = current === 'command';
   return (
-    <div id="app" className={`on ${current === 'command' ? '' : 'wide'}`}>
-      <nav className="rail" id="rail" aria-label="Sections">
-        <div className="logo">{company?.mark ?? 'HSF'}</div>
-        {s.isGroupUser && <button className={`ic ${grp && current === 'command' ? 'on' : ''}`} title="All companies" aria-label="All companies" onClick={() => s.open('group')}><Icon name="home" /></button>}
-        {views.filter((v) => !(grp && v === 'command')).map((v) => <button key={v} className={`ic ${v === current ? 'on' : ''}`} title={VIEW_LABEL[v]} aria-label={VIEW_LABEL[v]} aria-current={v === current ? 'page' : undefined} onClick={() => s.go(v)}><Icon name={v} />{v === 'command' && nIssues > 0 && <span className="bdg">{nIssues}</span>}</button>)}
-        <div className="gap" />
-        <button className="ic" title="Notifications" aria-label={`Notifications, ${unread} unread`} onClick={() => setNotifOpen(!notifOpen)}><Icon name="bell" />{unread > 0 && <span className="bdg">{unread}</span>}</button>
-        <button className="ic" title="Sign out" aria-label="Sign out" onClick={s.signOut}><Icon name="out" /></button>
-        <span title={`${session.user.name} · ${session.user.jobTitle}`}><Avatar initials={session.user.initials} small style={{ width: 28, height: 28, marginTop: 6, fontSize: 10 }} /></span>
-      </nav>
-      {current === 'command' && <Side />}
-      <main className="center">
-        <div className="bar" id="bar">
-          {grp ? <><h1>Group overview</h1><span className="pchip">{session.companies.length} companies</span></> : <>{s.isGroupUser && <span className="crumb"><button onClick={() => s.open('group')}>‹ {session.organization.name || 'Group'}</button> /</span>}<h1>{company.name}</h1><span className="pchip">{company.descriptor}</span></>}
-          <SyncBadge />
+    <div id="app" className={`on orbit ${home && side ? 'has-side' : ''} ${home && today ? 'has-today' : ''}`}>
+      <header className="topbar">
+        <button className="brand" onClick={() => (s.isGroupUser ? s.open('group') : s.go('command'))} aria-label="Home">
+          {logoOf(company) ? <span className="logo has-logo"><img src={logoOf(company)!.mark} alt="" /></span> : <span className="logo">{company?.mark ?? 'HSF'}</span>}<span className="bname">{session.organization.name || 'HSF Group'}</span>
+        </button>
+        <nav className="dock" id="rail" aria-label="Sections">
+          {views.map((v) => { const label = grp && v === 'command' ? 'Overview' : VIEW_LABEL[v], on = v === current;
+            return <button key={v} className={on ? 'on' : ''} title={label} aria-label={label} aria-current={on ? 'page' : undefined} onClick={() => s.go(v)}>
+              <Icon name={grp && v === 'command' ? 'home' : v} />{on && <span className="dl">{label}</span>}{v === 'command' && nIssues > 0 && !on && <span className="bdg">{nIssues}</span>}
+            </button>; })}
+        </nav>
+        <div className="tools">
           {s.isGroupUser && <select className="switchCo" aria-label="Switch company" value={s.page} onChange={e=>s.open(e.target.value,GROUP_VIEWS.includes(current)?current:"command")}><option value="group">All companies</option>{session.companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>}
-          <Install/>
-          {session.environment !== 'production' && <span className="demoFlag">Demo data</span>}
-          <div className="tabs" aria-label="Workspace views">{views.map((v) => <button key={v} aria-pressed={v === current} className={v === current ? 'on' : ''} onClick={() => s.go(v)}>{grp && v === 'command' ? 'Overview' : VIEW_LABEL[v]}</button>)}</div>
+          <button className="tool" title="Notifications" aria-label={`Notifications, ${unread} unread`} aria-expanded={notifOpen} onClick={() => setNotifOpen(!notifOpen)}><Icon name="bell" />{unread > 0 && <span className="bdg">{unread}</span>}</button>
+          <button className="tool" title="Sign out" aria-label="Sign out" onClick={s.signOut}><Icon name="out" /></button>
+          <span className="me" title={`${session.user.name} · ${session.user.jobTitle}`}><Avatar initials={session.user.initials} small /></span>
         </div>
-        <div id="main">{body}</div>
-      </main>
-      {current === 'command' && <RightCol />}
-      {notifOpen && <div className="gl notices" role="dialog" aria-label="Notifications" style={{ position: 'fixed', left: 64, bottom: 16, width: 340, maxHeight: '60vh', overflow: 'auto', zIndex: 40, padding: 14, borderRadius: 14 }}>
-        <div className="ph" style={{ marginBottom: 8 }}><h3>Notifications</h3><div className="grow" />{unread > 0 && <button className="runb" onClick={() => void s.run(() => api.post('/notifications/read'), 'Marked as read')}>Mark all read</button>}</div>
-        {s.data.notifications.map((n) => <div key={n.id} className="fe" style={{ opacity: n.readAt ? 0.55 : 1 }}>{n.relatedType==='watch'?<button className="jump" onClick={()=>{setNotifOpen(false);s.open(s.isGroupUser?'group':s.page,'market',n.relatedId)}}>{n.title}</button>:<b>{n.title}</b>}{n.body && <> · {n.body}</>}<small>{new Date(n.createdAt).toLocaleString('en-GB', { timeZone: 'Africa/Kampala', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>)}
-        {!s.data.notifications.length && <p className="mut">Nothing yet. You are told here when work is assigned to you, a decision is needed, or one of your requests is decided.</p>}
-        <p className="mut" style={{ fontSize: 10.5, marginTop: 8 }}>E-mail alerts are not connected yet; notifications appear here only.</p>
-      </div>}
+      </header>
+      <div className="bar" id="bar">
+        {grp ? <>{home && <h1>Group overview</h1>}<span className="pchip">{home ? `${session.companies.length} companies` : `All ${session.companies.length} companies`}</span></> : <>{s.isGroupUser && <span className="crumb"><button onClick={() => s.open('group')}>‹ {session.organization.name || 'Group'}</button> /</span>}<h1>{company.name}</h1><span className="pchip">{company.descriptor}</span></>}
+        <SyncBadge />
+        <Install/>
+        {session.environment !== 'production' && <span className="demoFlag">Demo data</span>}
+        {home && <div className="toggles">
+          <button className={`pill ${side ? 'on' : ''}`} aria-pressed={side} onClick={() => setSide(!side)}><Icon name="list" />{grp ? 'Companies' : 'Open work'}</button>
+          <button className={`pill ${today ? 'on' : ''}`} aria-pressed={today} onClick={() => setToday(!today)}><Icon name="sun" />Today{waiting > 0 && <em>{waiting}</em>}</button>
+        </div>}
+      </div>
+      <div className="body">
+        {home && side && <Side />}
+        <main className="center"><div id="main">{body}</div></main>
+        {home && today && <RightCol />}
+      </div>
+      {notifOpen && <NotificationPanel onClose={() => setNotifOpen(false)} />}
       {s.modal}
     </div>
   );
@@ -94,7 +116,7 @@ export function App() {
   }, []);
   return (
     <>
-
+      <Starfield />
       {session === 'out' && <SignIn onSignedIn={() => void load()} />}
       {session && session !== 'out' && <StoreProvider session={session} onSignOut={signOut}><Shell /></StoreProvider>}
     </>

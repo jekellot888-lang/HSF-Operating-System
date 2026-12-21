@@ -5,7 +5,7 @@ import { RANK, accountability, daysTo, fd, inScope, isOpen, isStale, lastUpdate,
 import { TASK_CATEGORIES, TASK_STATUS, stageOf, workingDaysSince } from '../../shared/rules';
 import { useStore } from '../store';
 
-const CAT_COLOR: Record<string, string> = { Approval: '#8f7cf7', Registration: '#5fa8e0', Delivery: '#3ecf8e', Authorization: '#e59a6b', 'Legal & guarantees': '#e5484d', 'Bid follow-up': '#c7c98a', 'Client engagement': '#f06fb0', 'Finance & admin': '#e2b35a', 'Contract set-up': '#4fd1c5', Task: '#8b8d92' };
+const CAT_COLOR: Record<string, string> = { Approval: '#d8d2c8', Registration: '#5fa8e0', Delivery: '#3ecf8e', Authorization: '#e59a6b', 'Legal & guarantees': '#e5484d', 'Bid follow-up': '#c7c98a', 'Client engagement': '#f06fb0', 'Finance & admin': '#e2b35a', 'Contract set-up': '#4fd1c5', Task: '#8b8d92' };
 const PRI: Record<string, number> = { routine: 0, watch: 1, critical: 2 };
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -101,7 +101,7 @@ export function FollowThrough() {
         <div className="trow" style={{ gridTemplateColumns: 'minmax(0,1.4fr) minmax(0,1fr)' }}>
           <div className="panel">{pending.map((a, i) => (
             <div key={a.id} className="sup" style={{ animation: `up .4s ${i * 40}ms backwards` }}>
-              <span className="itile" style={c(a.decisionType === 'expenditure' || a.decisionType === 'budget' ? '#e2b35a' : '#8f7cf7')}><PathIcon d={a.decisionType === 'expenditure' || a.decisionType === 'budget' ? 'M4 7h16v10H4zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z' : 'M5 4h14v16H5zM9 9h6M9 13h6'} /></span>
+              <span className="itile" style={c(a.decisionType === 'expenditure' || a.decisionType === 'budget' ? '#e2b35a' : '#d8d2c8')}><PathIcon d={a.decisionType === 'expenditure' || a.decisionType === 'budget' ? 'M4 7h16v10H4zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z' : 'M5 4h14v16H5zM9 9h6M9 13h6'} /></span>
               <div style={{ flex: 1, minWidth: 0 }}><div className="iv">{a.title}</div>
                 {a.relatedType === 'opportunity' && data.opportunities.some(o=>o.id===a.relatedId && o.companyId===a.companyId) && <button className="jump" onClick={()=>s.open(a.companyId,'command',a.relatedId)}>View linked bid</button>}
                 {a.supportingInfo && <p className="support">{a.supportingInfo}</p>}

@@ -55,6 +55,7 @@ read.get('/bootstrap', async (c) => {
   scoped('requestItems', 'task.view', (i) => `SELECT it.* FROM executive_request_items it JOIN executive_requests r ON r.id = it.request_id WHERE r.company_id IN (${i}) ORDER BY it.sort_order`);
   // Company file: the bid-ready kit is document material, so it follows document.view.
   scoped('compliance', 'document.view', (i) => `SELECT * FROM company_compliance WHERE company_id IN (${i})`);
+  scoped('deals', 'opportunity.view', (i) => `SELECT * FROM deals WHERE company_id IN (${i}) ORDER BY came_in_on DESC, created_at DESC`);
   scoped('activity', 'opportunity.view', (i) => `SELECT * FROM activity_events WHERE company_id IN (${i}) ORDER BY at DESC LIMIT 400`);
 
   const vis = a.visibleCompanies().map((x) => x.id), groupMember = a.roles.some((r) => r.companyId === null);
@@ -92,7 +93,7 @@ read.get('/bootstrap', async (c) => {
     tasks: get('tasks'), taskComments: get('taskComments'), taskAssignments: get('taskAssignments'),
     approvals: get('approvals'), updates: get('updates'), contracts, milestones, payments: get('payments'), transactions: get('transactions'),
     requests: get('requests').map((r) => ({ ...r, asks: JSON.parse(r.asksJson as string), source: JSON.parse(r.sourceJson as string), asksJson: undefined, sourceJson: undefined })),
-    requestItems: get('requestItems'), activity: get('activity'), projects: get('projects'), people: [...people.values()],
+    requestItems: get('requestItems'), activity: get('activity'), projects: get('projects'), deals: get('deals'), people: [...people.values()],
     profiles: get('profiles').map((p) => ({ ...p, onFile: JSON.parse(p.onFileJson as string), openPoints: JSON.parse(p.openPointsJson as string), onFileJson: undefined, openPointsJson: undefined })),
     complianceItems: get('complianceItems'), compliance: get('compliance'),
     notifications: get('notifications'), cursor: (get('cursor')[0]?.cursor as number) ?? 0, serverTime: new Date().toISOString(),

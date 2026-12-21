@@ -19,7 +19,7 @@
     // ── staging: demonstration data, real sign-in through Cloudflare Access ──
     "staging": {
       "name": "hsf-group-os-staging",
-      "triggers": {"crons":["10 * * * *"]},
+      "triggers": {"crons":["10 * * * *","0 3 * * *"]},
       "vars": {
         "ENVIRONMENT": "staging",
         "ACCESS_TEAM_DOMAIN": "REPLACE-WITH-TEAM.cloudflareaccess.com",

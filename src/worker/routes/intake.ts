@@ -1,6 +1,7 @@
 import {Hono} from 'hono';
 import {Input, auditStmt, camel, fail, newId, nowIso, notifyStmt, placeholders, today, usersWith, type Env,type Vars} from '../core';
 import {departments,monitor,rules,ingest} from '../monitor';
+import {digest,eatHour} from '../digest';
 import {supplier,type Item} from '../sources';
 import {changedGuard,runGuarded} from './opportunities';
 
@@ -20,8 +21,11 @@ intake.get('/',async c=>{
 });
 intake.post('/scan',async c=>{
  const a=c.get('access');
- if(!a.canAnywhere('opportunity.create')&&!a.canAnywhere('system.admin'))fail(403,'forbidden','Procurement access required.');
- return c.json({ran:await monitor(c.env,true)});
+ if(!a.canAnywhere('opportunity.create')&&!a.canAnywhere('approval.decide')&&!a.canAnywhere('system.admin'))fail(403,'forbidden','Procurement access required.');
+ const ran=await monitor(c.env,true);
+ // A manual check after 06:00 also leaves today's morning brief, if the scheduled one has not run.
+ if(ran&&eatHour()>=6)await digest(c.env);
+ return c.json({ran});
 });
 intake.post('/rules',async c=>{
  const a=c.get('access'),db=c.env.DB,v=await Input.from(c);

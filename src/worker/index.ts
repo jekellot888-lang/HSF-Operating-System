@@ -7,6 +7,11 @@ import { HTTPException } from 'hono/http-exception';
 import { DEV_COOKIE, authenticate, csrf, devAuthEnabled } from './auth';
 import { Input, fail, newId, type Env, type Vars } from './core';
 import { admin } from './routes/admin';
+import { connections } from './routes/connections';
+import { deals } from './routes/deals';
+import { directory } from './routes/directory';
+import { feed } from './routes/feed';
+import { MORNING_CRON, digest } from './digest';
 import { finance } from './routes/finance';
 import { opportunities } from './routes/opportunities';
 import { read } from './routes/read';
@@ -72,11 +77,17 @@ app.route('/', read);
 app.route('/opportunities', opportunities);
 app.route('/', work);
 app.route('/', finance);
+app.route('/', deals);
+app.route('/', directory);
+app.route('/', feed);
+app.route('/', connections);
 app.route('/admin', admin);
 
 export default {
   fetch: app.fetch,
-  async scheduled(_event: ScheduledController, env: Env) {
+  async scheduled(event: ScheduledController, env: Env) {
+    // 06:00 Kampala: sweep every source now (not on the hourly lease), then leave each person their morning brief.
+    if (event.cron === MORNING_CRON) { await reminders(env); await monitor(env, true); await digest(env); return; }
     await Promise.all([reminders(env),monitor(env)]);
   },
 } satisfies ExportedHandler<Env>;

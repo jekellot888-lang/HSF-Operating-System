@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ApiError, api, type Company, type Data, type Person, type Session } from './api';
 import type { Scope } from './lib/derive';
 
-export type View = 'command' | 'file' | 'brief' | 'pipeline' | 'contracts' | 'documents' | 'market' | 'deals' | 'finance' | 'team' | 'calendar' | 'updates';
-export const VIEW_LABEL: Record<View, string> = { command: 'Command', file: 'Company file', brief: 'Follow-through', pipeline: 'Pipeline', contracts: 'Contracts', documents: 'Documents', market: 'Tender watch', deals: 'Deals', finance: 'Finance', team: 'Team', calendar: 'Calendar', updates: 'Weekly reports' };
-export const GROUP_VIEWS: View[] = ['command', 'file', 'deals', 'brief', 'market', 'team'];
-export const COMPANY_VIEWS: View[] = ['command', 'file', 'deals', 'brief', 'pipeline', 'contracts', 'documents', 'market', 'finance', 'team', 'calendar', 'updates'];
+export type View = 'command' | 'file' | 'brief' | 'pipeline' | 'contracts' | 'documents' | 'market' | 'deals' | 'contacts' | 'buyers' | 'finance' | 'team' | 'calendar' | 'updates' | 'connect';
+export const VIEW_LABEL: Record<View, string> = { command: 'Command', file: 'Company file', brief: 'Follow-through', pipeline: 'Pipeline', contracts: 'Contracts', documents: 'Documents', market: 'Tender watch', deals: 'Deals', contacts: 'Contacts', buyers: 'Buyers', finance: 'Finance', team: 'Team', calendar: 'Calendar', updates: 'Weekly reports', connect: 'Connections' };
+export const GROUP_VIEWS: View[] = ['command', 'file', 'deals', 'contacts', 'buyers', 'brief', 'market', 'team', 'connect'];
+export const COMPANY_VIEWS: View[] = ['command', 'file', 'deals', 'contacts', 'buyers', 'brief', 'pipeline', 'contracts', 'documents', 'market', 'finance', 'team', 'calendar', 'updates'];
 
 type SyncState = { status: 'ok' | 'syncing' | 'offline'; at: number | null; error?: string };
 
@@ -84,7 +84,7 @@ export function StoreProvider({ session, onSignOut, children }: { session: Sessi
   const company = nav.page === 'group' ? null : session.companies.find((c) => c.id === nav.page) ?? null;
   const scope = useMemo<Scope>(() => ({ group: !company, companyIds: new Set(company ? [company.id] : session.companies.filter((c) => companyFilter[c.id] !== false).map((c) => c.id)) }), [company, session.companies, companyFilter]);
 
-  useEffect(() => { document.documentElement.style.setProperty('--accent', company?.accent ?? '#EA6868'); }, [company]);
+  useEffect(() => { document.documentElement.style.setProperty('--accent', company?.accent ?? '#e8843c'); }, [company]);
 
   const closeModal = useCallback(() => setModal(null), []);
   const value = useMemo<Store | null>(() => data && {

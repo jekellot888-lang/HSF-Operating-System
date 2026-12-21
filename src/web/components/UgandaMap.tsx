@@ -74,7 +74,11 @@ export function UgandaMap({ pins, focus, coord, onPin, onFit, children }: { pins
   }, []);
 
   const scaleKm = svg.current ? Math.round((60 * (vb.w / Math.max(1, svg.current.clientWidth)) * 1.22) / 10) * 10 : 0;
-  const grid = <g stroke="rgba(255,255,255,.035)" strokeWidth=".8">{Array.from({ length: 40 }, (_, j) => <line key={'v' + j} x1={j * 50 - 500} y1={-300} x2={j * 50 - 500} y2={950} />)}{Array.from({ length: 26 }, (_, j) => <line key={'h' + j} x1={-500} y1={j * 50 - 300} x2={1500} y2={j * 50 - 300} />)}</g>;
+  // A background town keeps its dot but drops its name when a pin or HQ sits close enough for the labels to collide.
+  const near = [HQ, ...pins.map((p) => MAP.T[p.town]).filter(Boolean)];
+  const crowded = (t: [number, number]) => near.some((n) => Math.hypot(n[0] - t[0], n[1] - t[1]) < 45);
+  // A faint dot field everywhere and a brighter dot matrix inside Uganda: the country reads as a shape of light.
+  const grid = <><rect x="-600" y="-400" width="2200" height="1500" fill="url(#dots)" opacity=".06" /><g clipPath="url(#ugc)"><rect x="-600" y="-400" width="2200" height="1500" fill="url(#dots)" opacity=".26" /></g></>;
 
   return (
     <div className={`mapwrap ${tilt ? 'td' : ''}`} ref={wrap}>
@@ -85,21 +89,24 @@ export function UgandaMap({ pins, focus, coord, onPin, onFit, children }: { pins
           onPointerUp={() => (drag.current = null)}>
           <defs>
             <filter id="gw" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7" /></filter>
-            <radialGradient id="rad"><stop offset="0" stopColor="#3ecf8e" stopOpacity="0" /><stop offset="1" stopColor="#3ecf8e" stopOpacity=".5" /></radialGradient>
-            <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#3ecf8e" stopOpacity="0" /><stop offset="1" stopColor="#3ecf8e" stopOpacity=".22" /></linearGradient>
+            <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.5" cy="4.5" r=".95" fill="#fff" /></pattern>
+            <radialGradient id="hqg"><stop offset="0" stopColor="#e8843c" stopOpacity=".42" /><stop offset="1" stopColor="#e8843c" stopOpacity="0" /></radialGradient>
+            <clipPath id="ugc"><path d={MAP.ug} /></clipPath>
           </defs>
           <rect x="-600" y="-400" width="2200" height="1500" fill="#07080a" />
           {relief ? <image href={relief} x="-420" y="-220" width="1840" height="1080" preserveAspectRatio="none" /> : <>{MAP.nb.map((d, i) => <path key={i} d={d} fill="#141518" />)}<path d={MAP.ug} fill="#24252a" />{MAP.lk.map((d, i) => <path key={i} d={d} fill="#06080c" />)}</>}
           {grid}
           {MAP.nb.map((d, i) => <path key={i} d={d} fill="none" stroke="rgba(255,255,255,.14)" strokeWidth=".8" />)}
-          <path d={MAP.ug} fill="none" stroke="#3ecf8e" strokeOpacity=".35" strokeWidth="6" filter="url(#gw)" />
+          <path d={MAP.ug} fill="none" stroke="#e8843c" strokeOpacity=".28" strokeWidth="7" filter="url(#gw)" />
           <path d={MAP.ug} fill="none" stroke="rgba(255,255,255,.75)" strokeWidth="1.1" />
-          {MAP.lk.filter((d) => d.length > 400).map((d, i) => <path key={i} d={d} fill="none" stroke="rgba(110,150,200,.3)" strokeWidth=".6" />)}
-          <text x="600" y="545" fill="rgba(140,170,215,.4)" fontSize="13" letterSpacing="2" fontStyle="italic">LAKE VICTORIA</text>
-          <g transform={`translate(${HQ[0]},${HQ[1]})`}><circle className="radar" r="230" fill="url(#rad)" /><path className="sweep" d="M0,0 L230,0 A230,230 0 0,0 199,-115 Z" fill="url(#sw)" /></g>
+          {MAP.lk.filter((d) => d.length > 400).map((d, i) => <path key={i} d={d} fill="none" stroke="rgba(255,255,255,.2)" strokeWidth=".7" />)}
+          <text className="mlake" x="590" y="548">LAKE VICTORIA</text>
+          {Object.entries(MAP.T).filter(([town]) => town !== 'Kampala' && !pins.some((p) => p.town === town)).map(([town, t]) => (
+            <g key={town} className="mtown" transform={`translate(${t[0]},${t[1]})`}><circle r="2.2" />{!crowded(t) && <text x="6" y="3.5">{town.toUpperCase()}</text>}</g>))}
+          <g transform={`translate(${HQ[0]},${HQ[1]})`} aria-hidden="true"><circle r="95" fill="url(#hqg)" /><circle className="hqpulse" r="70" /><circle className="hqpulse two" r="70" /></g>
           {pins.filter((p) => p.town !== 'Kampala' && MAP.T[p.town]).map((p) => { const t = MAP.T[p.town], mx = (HQ[0] + t[0]) / 2, my = (HQ[1] + t[1]) / 2 - Math.hypot(t[0] - HQ[0], t[1] - HQ[1]) * 0.28;
-            return <path key={p.town} className="route" d={`M${HQ[0]},${HQ[1]} Q${mx},${my} ${t[0]},${t[1]}`} stroke={p.selected ? '#fff' : HC[p.level]} strokeOpacity={p.selected ? 0.85 : 0.4} fill="none" strokeWidth={p.selected ? 1.6 : 1} />; })}
-          <g transform={`translate(${HQ[0]},${HQ[1]})`}><rect x="-6" y="-6" width="12" height="12" transform="rotate(45)" fill="#fff" /><text x="-12" y="-12" textAnchor="end" fill="#fff" fontSize="11" fontWeight="600">HQ · Kampala</text></g>
+            return <path key={p.town} className={`route ${p.selected ? 'sel' : ''}`} d={`M${HQ[0]},${HQ[1]} Q${mx},${my} ${t[0]},${t[1]}`} stroke={p.selected ? '#fff' : HC[p.level]} strokeOpacity={p.selected ? 0.9 : 0.55} fill="none" strokeWidth={p.selected ? 1.6 : 1.1} strokeLinecap="round" />; })}
+          <g className="mhq" transform={`translate(${HQ[0]},${HQ[1]})`}><rect x="-6.5" y="-6.5" width="13" height="13" rx="2" transform="rotate(45)" /><text x="-14" y="-13" textAnchor="end">HQ · KAMPALA</text></g>
           {pins.filter((p) => MAP.T[p.town]).sort((a, b) => MAP.T[a.town][1] - MAP.T[b.town][1]).map((p, i) => { const t = MAP.T[p.town], col = HC[p.level];
             return (
               <g key={p.town} className="pin" transform={`translate(${t[0]},${t[1]})`} tabIndex={0} role="button" aria-label={`${p.town}: ${p.count} open bid${p.count === 1 ? '' : 's'}`}
@@ -109,13 +116,13 @@ export function UgandaMap({ pins, focus, coord, onPin, onFit, children }: { pins
                   {(p.level !== 'ok' || p.selected) && <circle className="halo" r="13" fill="none" stroke={col} strokeWidth="2" />}
                   <circle r={p.selected ? 16 : 13} fill={col} fillOpacity=".18" /><circle r={p.selected ? 10 : 8.5} fill="#0d0e10" stroke={col} strokeWidth={p.selected ? 5 : 4.2} />
                   {p.accents.length > 1 && p.accents.map((a, j) => <circle key={a} cx={-4 + j * 5} cy="0" r="2" fill={a} />)}
-                  <text x={p.selected ? 20 : 17} y="6" fill="#fff" fontSize="17" fontWeight="600" style={{ paintOrder: 'stroke' }} stroke="#000" strokeWidth="3" strokeOpacity=".5">{p.count}</text>
-                  <text x={p.selected ? 20 : 17} y="21" fill="#c9cacc" fontSize="11.5" style={{ paintOrder: 'stroke' }} stroke="#000" strokeWidth="3" strokeOpacity=".6">{p.town}</text>
+                  <text className="pcount" x={p.selected ? 20 : 17} y="6">{p.count}</text>
+                  <text className="ptown" x={p.selected ? 20 : 17} y="20">{p.town.toUpperCase()}</text>
                 </g>
               </g>); })}
         </svg>
       </div>
-      <div className="ov gl coord"><span style={{ color: 'var(--ok)' }}>⌖</span>{coord}</div>
+      <div className="ov gl coord"><span style={{ color: 'var(--accent)' }}>⌖</span>{coord}</div>
       {children}
       <div className="ov gl ctrls">
         <button title="Fit the whole country" aria-label="Fit" onClick={() => { onFit(); tween(vb0.current); }}>⤢</button>
