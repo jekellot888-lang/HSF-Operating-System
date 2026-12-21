@@ -22,6 +22,10 @@
       "triggers": {"crons":["10 * * * *","0 3 * * *"]},
       "vars": {
         "ENVIRONMENT": "staging",
+        // Open view-only preview, no sign-in, as the Chairman demo account. Closes itself after this date (Kampala).
+        // To end it sooner, delete these two lines and deploy again.
+        "VIEW_AS": "u-chair",
+        "VIEW_UNTIL": "2026-12-31",
         "ACCESS_TEAM_DOMAIN": "REPLACE-WITH-TEAM.cloudflareaccess.com",
         "ACCESS_AUD": "REPLACE-WITH-STAGING-ACCESS-APPLICATION-AUD",
         "BOOTSTRAP_ADMIN_EMAIL": "REPLACE-WITH-FIRST-ADMIN-EMAIL"

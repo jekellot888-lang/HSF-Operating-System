@@ -2,7 +2,7 @@
 
 export interface Company { id: string; slug: string; name: string; mark: string; descriptor: string; accent: string; relationship: string; status: string }
 export interface SessionUser { id: string; email: string | null; name: string; shortName: string; initials: string; jobTitle: string; isDemo: boolean }
-export interface Session { user: SessionUser; organization: { name: string }; environment: string; devAuth: boolean; companies: Company[]; permissions: Record<string, string[]>; roles: { roleId: string; companyId: string | null }[] }
+export interface Session { user: SessionUser; organization: { name: string }; environment: string; viewOnlyUntil?: string | null; devAuth: boolean; companies: Company[]; permissions: Record<string, string[]>; roles: { roleId: string; companyId: string | null }[] }
 
 export interface Opportunity {
   id: string; companyId: string; code: string; title: string; entityName: string; procurementRef: string; estimatedValueMinor: number | null; currency: string;

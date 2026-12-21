@@ -2,7 +2,7 @@ import { reminders } from '../watch';
 import { Hono } from 'hono';
 import { STAGES } from '../../shared/rules';
 import { camel, fail, placeholders, type Ctx, type Env, type Vars } from '../core';
-import { devAuthEnabled } from '../auth';
+import { devAuthEnabled, viewOnlyUntil } from '../auth';
 
 export const read = new Hono<{ Bindings: Env; Variables: Vars }>();
 
@@ -13,6 +13,7 @@ read.get('/session', async (c) => {
     user: a.user,
     organization: { name: org?.name ?? '' },
     environment: c.env.ENVIRONMENT,
+    viewOnlyUntil: viewOnlyUntil(c.env),
     devAuth: devAuthEnabled(c.env),
     companies: a.visibleCompanies(),
     permissions: a.permissionMap(),

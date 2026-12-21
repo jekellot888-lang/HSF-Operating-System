@@ -16,6 +16,8 @@ export interface Env {
   DOCS: R2Bucket;
   ASSETS: Fetcher;
   ENVIRONMENT: string;            // local | staging | production
+  VIEW_AS?: string;               // open view-only preview: the demo user everyone sees (staging only, never production)
+  VIEW_UNTIL?: string;            // last day (YYYY-MM-DD, Kampala) the open preview works; after it, sign-in is required again
   DEV_AUTH?: string;              // "1" enables the demo account picker. Honoured only when ENVIRONMENT is local.
   ACCESS_TEAM_DOMAIN?: string;    // <team>.cloudflareaccess.com
   ACCESS_AUD?: string;            // Access application audience tag

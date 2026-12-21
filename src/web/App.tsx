@@ -84,7 +84,7 @@ function Shell() {
         {grp ? <>{home && <h1>Group overview</h1>}<span className="pchip">{home ? `${session.companies.length} companies` : `All ${session.companies.length} companies`}</span></> : <>{s.isGroupUser && <span className="crumb"><button onClick={() => s.open('group')}>‹ {session.organization.name || 'Group'}</button> /</span>}<h1>{company.name}</h1><span className="pchip">{company.descriptor}</span></>}
         <SyncBadge />
         <Install/>
-        {session.environment !== 'production' && <span className="demoFlag">Demo data</span>}
+        {session.viewOnlyUntil ? <span className="demoFlag" title="Anyone with the link can look; nothing can be changed.">View only · open until {new Date(session.viewOnlyUntil + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span> : session.environment !== 'production' && <span className="demoFlag">Demo data</span>}
         {home && <div className="toggles">
           <button className={`pill ${side ? 'on' : ''}`} aria-pressed={side} onClick={() => setSide(!side)}><Icon name="list" />{grp ? 'Companies' : 'Open work'}</button>
           <button className={`pill ${today ? 'on' : ''}`} aria-pressed={today} onClick={() => setToday(!today)}><Icon name="sun" />Today{waiting > 0 && <em>{waiting}</em>}</button>

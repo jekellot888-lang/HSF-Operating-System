@@ -11,6 +11,14 @@ import { Access, fail, newId, nowIso, type CompanyRow, type Env, type SessionUse
 export const devAuthEnabled = (env: Env) => env.ENVIRONMENT === 'local' && env.DEV_AUTH === '1';
 export const DEV_COOKIE = 'hsf_dev_user';
 
+/** Open view-only preview: staging only, a demo user only, and only up to and including VIEW_UNTIL (Kampala date).
+ *  While it is on, nobody signs in, everyone sees VIEW_AS, and every change is refused (see csrf below). */
+export function viewOnlyUntil(env: Env, now = new Date()): string | null {
+  if (env.ENVIRONMENT !== 'staging' || !env.VIEW_AS || !/^\d{4}-\d{2}-\d{2}$/.test(env.VIEW_UNTIL ?? '')) return null;
+  const today = new Date(now.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
+  return today <= env.VIEW_UNTIL! ? env.VIEW_UNTIL! : null;
+}
+
 interface Jwk { kid: string; kty: string; n: string; e: string; alg?: string }
 let jwksCache: { domain: string; keys: Jwk[]; at: number } | null = null;
 
@@ -73,6 +81,11 @@ async function resolveUser(c: Parameters<MiddlewareHandler<{ Bindings: Env; Vari
     if (!row) fail(401, 'signed_out', 'Choose a demo account to sign in.');
     return row;
   }
+  if (viewOnlyUntil(env)) {
+    const row = await env.DB.prepare(`SELECT * FROM users WHERE id = ? AND status = 'active' AND is_demo = 1`).bind(env.VIEW_AS).first<UserRow>();
+    if (!row) fail(503, 'auth_not_configured', 'The preview account is missing.');
+    return row;
+  }
   if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD || env.ACCESS_AUD.startsWith('REPLACE')) fail(503, 'auth_not_configured', 'Sign-in is not configured for this environment.');
   const token = c.req.header('Cf-Access-Jwt-Assertion');
   const email = token ? await verifyAccessJwt(token, env) : null;
@@ -102,7 +115,7 @@ async function resolveUser(c: Parameters<MiddlewareHandler<{ Bindings: Env; Vari
 /** Every /api route except health and the local demo picker passes through here. */
 export const authenticate: MiddlewareHandler<{ Bindings: Env; Variables: Vars }> = async (c, next) => {
   const row = await resolveUser(c);
-  if (!row.last_seen_at || Date.now() - Date.parse(row.last_seen_at) > 600_000) {
+  if (!viewOnlyUntil(c.env) && (!row.last_seen_at || Date.now() - Date.parse(row.last_seen_at) > 600_000)) {
     c.executionCtx.waitUntil(c.env.DB.prepare(`UPDATE users SET last_seen_at = ? WHERE id = ?`).bind(nowIso(), row.id).run());
   }
   c.set('access', await loadAccess(c.env, row));
@@ -112,6 +125,8 @@ export const authenticate: MiddlewareHandler<{ Bindings: Env; Variables: Vars }>
 /** State-changing requests must come from this app's own pages (Access uses a cookie, so CSRF matters). */
 export const csrf: MiddlewareHandler<{ Bindings: Env; Variables: Vars }> = async (c, next) => {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
+    const until = viewOnlyUntil(c.env);
+    if (until) fail(403, 'view_only', `This is a view-only preview (open until ${until}). Changes are not saved.`);
     const origin = c.req.header('Origin');
     if (c.req.header('X-HSF-Client') !== 'web' || (origin && new URL(origin).host !== new URL(c.req.url).host)) fail(403, 'csrf', 'Request rejected.');
   }
