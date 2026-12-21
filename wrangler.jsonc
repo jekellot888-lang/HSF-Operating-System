@@ -27,9 +27,11 @@
         "BOOTSTRAP_ADMIN_EMAIL": "REPLACE-WITH-FIRST-ADMIN-EMAIL"
       },
       "d1_databases": [
-        { "binding": "DB", "database_name": "hsf-os-staging", "database_id": "REPLACE-WITH-STAGING-D1-ID", "migrations_dir": "migrations" }
-      ],
-      "r2_buckets": [{ "binding": "DOCS", "bucket_name": "hsf-os-docs-staging" }]
+        { "binding": "DB", "database_name": "hsf-os-staging", "database_id": "43aa3375-cf4f-4592-a24e-e9246fd4617b", "migrations_dir": "migrations" }
+      ]
+      // R2 is not enabled on the account yet: file uploads (contact attachments, buyer logos) fail until it is.
+      // Then: npx wrangler r2 bucket create hsf-os-docs-staging, and restore
+      // "r2_buckets": [{ "binding": "DOCS", "bucket_name": "hsf-os-docs-staging" }]
     },
     // ── production: verified records only. Deploy only after explicit authorisation. ──
     "production": {
